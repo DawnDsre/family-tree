@@ -1,11 +1,11 @@
 {
   "format": "family-tree-published",
   "version": 1,
-  "publishedAt": "2026-12-29T02:17:27.748Z",
+  "publishedAt": "2026-12-29T05:06:01.419Z",
   "title": "家族世系（示例）",
   "generator": "家谱 · 本地离线族谱",
   "rootId": "demo-01",
-  "stateHash": "ca2b8280",
+  "stateHash": "5a2a9899",
   "desensitize": {
     "names": true,
     "dates": true,
@@ -24,8 +24,8 @@
       "子女排行标识",
       "照片"
     ],
-    "personCount": 11,
-    "relationCount": 14
+    "personCount": 18,
+    "relationCount": 23
   },
   "data": {
     "format": "family-tree-local-desensitized",
@@ -33,8 +33,73 @@
     "note": "公开只读脱敏副本：姓名以编号替代，年份归整至十年，不含照片、生平、备注、地点与排行。",
     "persons": [
       {
-        "id": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "id": "21f1aefe-5733-4db4-91af-7c8e2f3d427f",
         "name": "成员001",
+        "gender": "F",
+        "birthYear": 2010,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "35aa28a6-7f3d-41d6-86e0-4e14ce5c91a3",
+        "name": "成员002",
+        "gender": "M",
+        "birthYear": 2020,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "3fa14c48-336f-420a-9318-7d74c230be00",
+        "name": "成员003",
+        "gender": "M",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "406b6829-ba89-4543-80d7-bcdefcc95dd6",
+        "name": "成员004",
+        "gender": "F",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "5527690f-17df-453c-9913-d2df18a4f47c",
+        "name": "成员005",
+        "gender": "F",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "name": "成员006",
         "gender": "M",
         "birthYear": 1990,
         "deathYear": null,
@@ -46,8 +111,60 @@
         "bio": ""
       },
       {
+        "id": "8cd94841-d6ea-466b-a540-d1f2040df490",
+        "name": "成员007",
+        "gender": "F",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "8ea8bce3-4444-4654-a795-bbee9f8c54bc",
+        "name": "成员008",
+        "gender": "F",
+        "birthYear": 1940,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "a2676a5b-e366-4b20-8071-cf0629c04f07",
+        "name": "成员009",
+        "gender": "M",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "ae55693d-15e5-4ef1-8c9f-3f49bde53178",
+        "name": "成员010",
+        "gender": "M",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
         "id": "b4305461-5299-4e9b-916d-83a3def49318",
-        "name": "成员002",
+        "name": "成员011",
         "gender": "F",
         "birthYear": 1960,
         "deathYear": null,
@@ -60,7 +177,7 @@
       },
       {
         "id": "demo-01",
-        "name": "成员003",
+        "name": "成员012",
         "gender": "M",
         "birthYear": 1960,
         "deathYear": null,
@@ -73,7 +190,7 @@
       },
       {
         "id": "demo-03",
-        "name": "成员004",
+        "name": "成员013",
         "gender": "F",
         "birthYear": 1980,
         "deathYear": null,
@@ -86,7 +203,7 @@
       },
       {
         "id": "demo-04",
-        "name": "成员005",
+        "name": "成员014",
         "gender": "M",
         "birthYear": 1980,
         "deathYear": null,
@@ -98,36 +215,10 @@
         "bio": ""
       },
       {
-        "id": "demo-06",
-        "name": "成员006",
-        "gender": "F",
-        "birthYear": 1970,
-        "deathYear": null,
-        "birthDecade": "已归整至年代",
-        "birthRank": "",
-        "courtesyName": "",
-        "photo": "",
-        "note": "",
-        "bio": ""
-      },
-      {
         "id": "demo-07",
-        "name": "成员007",
-        "gender": "M",
-        "birthYear": 1990,
-        "deathYear": null,
-        "birthDecade": "已归整至年代",
-        "birthRank": "",
-        "courtesyName": "",
-        "photo": "",
-        "note": "",
-        "bio": ""
-      },
-      {
-        "id": "demo-08",
-        "name": "成员008",
+        "name": "成员015",
         "gender": "F",
-        "birthYear": 2000,
+        "birthYear": 2010,
         "deathYear": null,
         "birthDecade": "已归整至年代",
         "birthRank": "",
@@ -138,7 +229,7 @@
       },
       {
         "id": "demo-09",
-        "name": "成员009",
+        "name": "成员016",
         "gender": "M",
         "birthYear": 1990,
         "deathYear": null,
@@ -151,7 +242,7 @@
       },
       {
         "id": "demo-10",
-        "name": "成员010",
+        "name": "成员017",
         "gender": "F",
         "birthYear": 1990,
         "deathYear": null,
@@ -163,12 +254,12 @@
         "bio": ""
       },
       {
-        "id": "demo-11",
-        "name": "成员011",
+        "id": "e85b7870-8310-4140-96c7-e52e3a8e3d71",
+        "name": "成员018",
         "gender": "F",
-        "birthYear": 1990,
+        "birthYear": null,
         "deathYear": null,
-        "birthDecade": "已归整至年代",
+        "birthDecade": "",
         "birthRank": "",
         "courtesyName": "",
         "photo": "",
@@ -186,11 +277,91 @@
         "confidence": "certain"
       },
       {
+        "id": "29c0807d-08ae-4323-8799-061391145856",
+        "type": "PARENT_CHILD",
+        "from": "406b6829-ba89-4543-80d7-bcdefcc95dd6",
+        "to": "8cd94841-d6ea-466b-a540-d1f2040df490",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "2bc02dc7-843b-4b44-9721-32b26b481078",
+        "type": "UNION",
+        "from": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "to": "8cd94841-d6ea-466b-a540-d1f2040df490",
+        "subtype": "married",
+        "confidence": "certain"
+      },
+      {
+        "id": "378080c4-5a61-4dcb-913d-92f16fafc656",
+        "type": "PARENT_CHILD",
+        "from": "8cd94841-d6ea-466b-a540-d1f2040df490",
+        "to": "21f1aefe-5733-4db4-91af-7c8e2f3d427f",
+        "subtype": "step",
+        "confidence": "certain"
+      },
+      {
+        "id": "474bd232-e205-478c-8b5a-30c3d4685fae",
+        "type": "PARENT_CHILD",
+        "from": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "to": "21f1aefe-5733-4db4-91af-7c8e2f3d427f",
+        "subtype": "step",
+        "confidence": "certain"
+      },
+      {
         "id": "53086690-da2c-44b1-85dd-b8bed22d1908",
         "type": "PARENT_CHILD",
         "from": "b4305461-5299-4e9b-916d-83a3def49318",
         "to": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
         "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "5b0c216c-50c7-4851-b42b-4b95aceb94e3",
+        "type": "PARENT_CHILD",
+        "from": "demo-04",
+        "to": "e85b7870-8310-4140-96c7-e52e3a8e3d71",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "96d64b16-f589-4ab4-a7de-3f257eaefd2a",
+        "type": "PARENT_CHILD",
+        "from": "3fa14c48-336f-420a-9318-7d74c230be00",
+        "to": "demo-01",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "977fa5f9-e895-4ab4-94d4-c62951002eff",
+        "type": "PARENT_CHILD",
+        "from": "demo-03",
+        "to": "35aa28a6-7f3d-41d6-86e0-4e14ce5c91a3",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "9dbb5da7-bc47-45e8-b006-9d0cd0b6cccc",
+        "type": "UNION",
+        "from": "3fa14c48-336f-420a-9318-7d74c230be00",
+        "to": "8ea8bce3-4444-4654-a795-bbee9f8c54bc",
+        "subtype": "married",
+        "confidence": "certain"
+      },
+      {
+        "id": "a829e10b-7291-4ec2-8ff9-e93d00ef3e07",
+        "type": "PARENT_CHILD",
+        "from": "ae55693d-15e5-4ef1-8c9f-3f49bde53178",
+        "to": "8cd94841-d6ea-466b-a540-d1f2040df490",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "aff39fe9-2a32-4633-ac73-b3cc1931a5fc",
+        "type": "UNION",
+        "from": "demo-03",
+        "to": "a2676a5b-e366-4b20-8071-cf0629c04f07",
+        "subtype": "married",
         "confidence": "certain"
       },
       {
@@ -210,11 +381,43 @@
         "confidence": "certain"
       },
       {
+        "id": "d06c33d5-2166-43bc-a9ba-bd700011a013",
+        "type": "PARENT_CHILD",
+        "from": "5527690f-17df-453c-9913-d2df18a4f47c",
+        "to": "demo-09",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "d92d0185-2fed-4b65-9432-fde32b6069e4",
+        "type": "PARENT_CHILD",
+        "from": "5527690f-17df-453c-9913-d2df18a4f47c",
+        "to": "e85b7870-8310-4140-96c7-e52e3a8e3d71",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
         "id": "ef9cbb85-8b05-45b7-b88c-fc96554a1886",
         "type": "PARENT_CHILD",
         "from": "demo-01",
         "to": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
         "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "f447bc03-779f-4ee5-beda-3f7ace072e3c",
+        "type": "PARENT_CHILD",
+        "from": "8ea8bce3-4444-4654-a795-bbee9f8c54bc",
+        "to": "demo-01",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "fee76bac-8490-47b5-8936-5ed68c3bd6bf",
+        "type": "UNION",
+        "from": "demo-04",
+        "to": "5527690f-17df-453c-9913-d2df18a4f47c",
+        "subtype": "married",
         "confidence": "certain"
       },
       {
@@ -234,42 +437,10 @@
         "confidence": "certain"
       },
       {
-        "id": "rel-08",
-        "type": "UNION",
-        "from": "demo-03",
-        "to": "demo-06",
-        "subtype": "married",
-        "confidence": "certain"
-      },
-      {
         "id": "rel-09",
         "type": "PARENT_CHILD",
         "from": "demo-03",
         "to": "demo-07",
-        "subtype": "biological",
-        "confidence": "certain"
-      },
-      {
-        "id": "rel-10",
-        "type": "PARENT_CHILD",
-        "from": "demo-03",
-        "to": "demo-08",
-        "subtype": "biological",
-        "confidence": "certain"
-      },
-      {
-        "id": "rel-11",
-        "type": "PARENT_CHILD",
-        "from": "demo-06",
-        "to": "demo-07",
-        "subtype": "biological",
-        "confidence": "certain"
-      },
-      {
-        "id": "rel-12",
-        "type": "PARENT_CHILD",
-        "from": "demo-06",
-        "to": "demo-08",
         "subtype": "biological",
         "confidence": "certain"
       },
@@ -279,14 +450,6 @@
         "from": "demo-04",
         "to": "demo-09",
         "subtype": "biological",
-        "confidence": "certain"
-      },
-      {
-        "id": "rel-15",
-        "type": "UNION",
-        "from": "demo-07",
-        "to": "demo-11",
-        "subtype": "married",
         "confidence": "certain"
       }
     ],
