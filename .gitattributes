@@ -1,0 +1,2 @@
+# 批处理文件以 GBK + CRLF 保存，禁止 Git 做换行或编码转换
+*.bat -text
