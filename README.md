@@ -26,7 +26,8 @@
 
 | 模块 | 说明 |
 | --- | --- |
-| 世系图 | 围绕中心成员呈现上溯 / 下延世代，含配偶、分类着色与图例，可平移缩放、导出 SVG / PNG |
+| 世系图 | 围绕中心成员呈现上溯 / 下延世代，含配偶、分类着色与图例，可平移缩放、导出 SVG / PNG；**男（蓝）/ 女（玫红）/ 未详（灰）/ 配偶（金色旗标 + 金边）** 固定分色，新增「性别」分类维度与身份图例；窄屏自动保留可读缩放并可左右拖动 |
+| 成员资料 | 出生地 / 籍贯、逝世地支持**省 → 市 → 区县三级下拉**（内置全国 34 个省级、342 个地级、3056 个县级名称，完全离线）与**手动输入**两种方式，可随时切换且兼容旧数据；支持照片、字号、排行、职业、生平、备注与可信度 |
 | 成员名录 | 成员档案、排行标注（长子 / 次女…）、搜索与筛选 |
 | 家庭关系 | 以家庭组为单位展示婚姻、亲子关系，支持图谱核查与规范化 |
 | 称谓查询 | 推算任意两位成员之间的亲属称谓与关系路径 |
@@ -90,12 +91,14 @@ python start.py 8765 --open
 index.html            编辑端入口（在线托管时显示登录门）
 published.html        公开只读脱敏页
 manifest.webmanifest  PWA 清单
-sw.js                 Service Worker（缓存 family-tree-local-v13，联网优先 + 离线回退）
+sw.js                 Service Worker（缓存 family-tree-local-v14，联网优先 + 离线回退）
 css/style.css         视觉系统与全部样式
 js/db.js              IndexedDB 封装与示例数据
 js/gedcom.js          JSON / GEDCOM / 加密 / 脱敏
 js/secure.js          在线加密（PBKDF2 + AES-GCM）与登录门
-js/tree-style.js      世系图布局计算
+js/place-data.js      省 / 市 / 区县名称数据（离线内嵌）
+js/place.js           地点选择组件（三级下拉 + 手动输入）
+js/tree-style.js      世系图布局计算（分类与性别身份配色）
 js/render.js          卡片、连线、图例渲染（含只读卡片模式）
 js/tree-canvas.js     画布平移缩放
 js/tree-editor.js     画布内快捷编辑

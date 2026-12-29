@@ -31,14 +31,21 @@
   const firstChar = (name) => (String(name || '未命名').trim().slice(0, 1) || '?');
 
   function avatar(p, cls) {
-    if (p && p.photo) return '<span class="mini-avatar ' + (cls || '') + ' has-photo"><img src="' + esc(p.photo) + '" alt=""></span>';
-    return '<span class="mini-avatar ' + (cls || '') + '">' + esc(firstChar(p && p.name)) + '</span>';
+    const g = p && p.gender === 'M' ? ' is-male' : p && p.gender === 'F' ? ' is-female' : '';
+    if (p && p.photo) return '<span class="mini-avatar ' + (cls || '') + ' has-photo' + g + '"><img src="' + esc(p.photo) + '" alt=""></span>';
+    return '<span class="mini-avatar ' + (cls || '') + g + '">' + esc(firstChar(p && p.name)) + '</span>';
+  }
+
+  function placeFieldHtml(id, value, tip) {
+    if (global.FamilyPlace) return global.FamilyPlace.fieldHtml(id, value || '', tip ? { tip: tip } : undefined);
+    return '<input type="text" id="' + id + '" value="' + esc(value || '') + '" autocomplete="off">';
   }
 
   function openModal(html, cls) {
     if (!modalRoot) modalRoot = document.getElementById('modal-root');
     modalRoot.innerHTML = '<div class="modal-backdrop"><div class="modal ' + (cls || '') + '" role="dialog" aria-modal="true">' + html + '</div></div>';
-    const f = modalRoot.querySelector('.modal input:not([type="hidden"]):not([type="file"]), .modal select, .modal textarea');
+    if (global.FamilyPlace) global.FamilyPlace.init(modalRoot);
+    const f = modalRoot.querySelector('.modal input:not([type="hidden"]):not([type="file"]):not([hidden]), .modal select:not([disabled]):not([hidden]), .modal textarea');
     if (f) setTimeout(() => { try { f.focus(); } catch (e) {} }, 30);
   }
 
@@ -213,10 +220,10 @@
         '<details class="form-more"' + (moreOpen ? ' open' : '') + '>' +
           '<summary><span>更多资料</span><span class="summary-hint">籍贯、职业、生平与出处</span></summary>' +
           '<div class="form-more-body">' +
-            '<div class="field-row-2">' +
-              '<div class="field"><label for="pf-bplace">出生地 / 籍贯</label><input type="text" id="pf-bplace" value="' + esc(v.birthPlace || '') + '"></div>' +
-              '<div class="field"><label for="pf-dplace">逝世地</label><input type="text" id="pf-dplace" value="' + esc(v.deathPlace || '') + '"></div>' +
-            '</div>' +
+            '<div class="field"><label>出生地 / 籍贯 <span class="label-opt">可按省市区选择，也可切换为手动输入</span></label>' +
+              placeFieldHtml('pf-bplace', v.birthPlace, '出生地或祖籍地；可只选到省 / 市，其余手填') + '</div>' +
+            '<div class="field"><label>逝世地 <span class="label-opt">可选</span></label>' +
+              placeFieldHtml('pf-dplace', v.deathPlace, '可只选到省 / 市，其余手填') + '</div>' +
             '<div class="field-row-2">' +
               '<div class="field"><label for="pf-occ">职业 / 身份</label><input type="text" id="pf-occ" value="' + esc(v.occupation || '') + '" placeholder="如：教师、工程师"></div>' +
               '<div class="field"><label for="pf-conf">资料可信度</label><select id="pf-conf">' +
@@ -495,10 +502,9 @@
           '<details class="form-more form-more-inline">' +
             '<summary><span>更多可选信息</span><span class="summary-hint">排行、出生地、备注</span></summary>' +
             '<div class="form-more-body">' +
-              '<div class="field-row-2">' +
-                '<div class="field"><label for="qa-rank">子女排行</label><select id="qa-rank">' + (BR ? BR.optionsHtml('', true) : '') + '</select></div>' +
-                '<div class="field"><label for="qa-bplace">出生地 / 籍贯</label><input type="text" id="qa-bplace" autocomplete="off"></div>' +
-              '</div>' +
+              '<div class="field"><label for="qa-rank">子女排行</label><select id="qa-rank">' + (BR ? BR.optionsHtml('', true) : '') + '</select></div>' +
+              '<div class="field"><label>出生地 / 籍贯 <span class="label-opt">可按省市区选择，也可手动输入</span></label>' +
+                placeFieldHtml('qa-bplace', '', '出生地或祖籍地；可只选到省 / 市，其余手填') + '</div>' +
               '<div class="field"><label for="qa-note">备注</label><input type="text" id="qa-note" placeholder="资料出处、考据说明等" autocomplete="off"></div>' +
             '</div>' +
           '</details>' +
@@ -635,10 +641,10 @@
             '</div>' +
             '<div class="field"><label for="ts-death">逝世年份</label><input type="number" id="ts-death" value="' + esc(p.deathYear == null ? '' : p.deathYear) + '" inputmode="numeric"></div>' +
           '</div>' +
-          '<div class="field-row-2">' +
-            '<div class="field"><label for="ts-bplace">出生地</label><input type="text" id="ts-bplace" value="' + esc(p.birthPlace || '') + '"></div>' +
-            '<div class="field"><label for="ts-dplace">逝世地</label><input type="text" id="ts-dplace" value="' + esc(p.deathPlace || '') + '"></div>' +
-          '</div>' +
+          '<div class="field"><label>出生地 <span class="label-opt">可按省市区选择，也可切换为手动输入</span></label>' +
+            placeFieldHtml('ts-bplace', p.birthPlace, '出生地或祖籍地；可只选到省 / 市，其余手填') + '</div>' +
+          '<div class="field"><label>逝世地 <span class="label-opt">可选</span></label>' +
+            placeFieldHtml('ts-dplace', p.deathPlace, '可只选到省 / 市，其余手填') + '</div>' +
           '<div class="field-row-2">' +
             '<div class="field"><label for="ts-occ">职业 / 身份</label><input type="text" id="ts-occ" value="' + esc(p.occupation || '') + '"></div>' +
             '<div class="field"><label for="ts-conf">资料可信度</label><select id="ts-conf">' +

@@ -120,8 +120,9 @@
   const years = (p) => BD ? BD.formatLifespan(p) : ([p.birthYear, p.deathYear].filter((x) => x != null).join('–') || '年份未详');
 
   function avatarHtml(p, cls) {
-    if (p && p.photo) return '<span class="avatar ' + (cls || '') + ' has-photo"><img src="' + esc(p.photo) + '" alt=""></span>';
-    return '<span class="avatar ' + (cls || '') + '">' + esc(firstChar(p && p.name)) + '</span>';
+    const g = p && p.gender === 'M' ? ' is-male' : p && p.gender === 'F' ? ' is-female' : '';
+    if (p && p.photo) return '<span class="avatar ' + (cls || '') + ' has-photo' + g + '"><img src="' + esc(p.photo) + '" alt=""></span>';
+    return '<span class="avatar ' + (cls || '') + g + '">' + esc(firstChar(p && p.name)) + '</span>';
   }
 
   function defaultRoot(s) {
@@ -283,11 +284,13 @@
         '</div>' +
         '<div class="tree-subbar">' +
           R.renderLegend(info) +
-          '<span class="tree-subhint">依据：' + esc(dim.label) + ' · 拖动空白平移，滚轮缩放，点击成员查看资料</span>' +
+          '<span class="tree-subhint">拖动空白平移 · 滚轮缩放 · 点击成员查看资料</span>' +
         '</div>' +
         '<div class="tree-content">' +
           '<div class="ft-viewport" id="ft-viewport" tabindex="0" aria-label="世系图画布">' +
+            '<div class="ft-seal" aria-hidden="true"><span>家</span><span>谱</span></div>' +
             '<div class="ft-world" id="ft-world" style="width:' + info.W + 'px;height:' + info.H + 'px">' +
+              R.renderBands(info) +
               R.renderEdges(info) +
               R.renderGenerationLabels(info) +
               R.renderCards(info, state, selectedId, rootId, flashId) +
@@ -326,9 +329,12 @@
     const cat = (treeInfo && treeInfo.pos.has(p.id)) ? R.catFor(treeInfo, p.id) : null;
     const catStyle = cat ? ' style="--cat:' + cat.palette.color + ';--cat-soft:' + cat.palette.soft + ';--cat-border:' + cat.palette.border + '"' : '';
     const rank = BR ? BR.of(p) : '';
+    const G = S.genderOf ? S.genderOf(p) : { key: 'unknown', label: '未详', glyph: '' };
+    const isSpouse = !!(treeInfo && treeInfo.spouseIds && treeInfo.spouseIds.has(p.id) && p.id !== rootId);
     const conf = { certain: '确定', probable: '较可能', uncertain: '待考' }[p.confidence || 'certain'] || '确定';
     const avatar = p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : esc(firstChar(p.name));
 
+    const catDup = !!(cat && (cat.label === '配偶' || ((treeInfo && treeInfo.opts.classifyBy === 'gender') && cat.label === G.label)));
     const groups = [
       { label: '父母', ids: K.parents(idx, p.id) },
       { label: '配偶', ids: K.spouses(idx, p.id) },
@@ -357,13 +363,15 @@
       '</div>' +
       '<div class="insp-scroll">' +
         '<div class="insp-hero"' + catStyle + '>' +
-          '<div class="insp-avatar' + (p.photo ? ' has-photo' : '') + '">' + avatar + '</div>' +
+          '<div class="insp-avatar is-' + esc(G.key) + (p.photo ? ' has-photo' : '') + '">' + avatar + '</div>' +
           '<div class="insp-hero-text">' +
             '<h3 class="insp-name">' + esc(p.name || '未命名') + '</h3>' +
             (p.courtesyName ? '<p class="insp-courtesy">' + esc(p.courtesyName) + '</p>' : '') +
-            '<p class="insp-meta">' + esc(genderText(p.gender)) + ' · ' + esc(years(p)) + '</p>' +
+            '<p class="insp-meta">' + esc(years(p)) + '</p>' +
             '<div class="insp-tags">' +
-              (cat ? '<span class="cat-badge">' + esc(cat.label) + '</span>' : '') +
+              '<span class="id-chip id-chip-' + esc(G.key) + '">' + (G.glyph ? G.glyph + ' ' : '') + esc(G.label) + '</span>' +
+              (isSpouse ? '<span class="id-chip id-chip-spouse">配偶</span>' : '') +
+              ((cat && !catDup) ? '<span class="cat-badge">' + esc(cat.label) + '</span>' : '') +
               (rank ? '<span class="chip chip-rank">' + esc(rank) + '</span>' : '') +
               '<span class="chip">' + esc(conf) + '</span>' +
             '</div>' +

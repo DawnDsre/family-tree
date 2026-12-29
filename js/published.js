@@ -151,7 +151,9 @@
         '</div>' +
         '<div class="tree-content">' +
           '<div class="ft-viewport" id="pub-viewport" tabindex="0" aria-label="脱敏世系图（只读）">' +
+            '<div class="ft-seal" aria-hidden="true"><span>家</span><span>谱</span></div>' +
             '<div class="ft-world" id="pub-world" style="width:' + info.W + 'px;height:' + info.H + 'px">' +
+              R.renderBands(info) +
               R.renderEdges(info) +
               R.renderGenerationLabels(info) +
               R.renderCards(info, state, null, rootId, null, true) +

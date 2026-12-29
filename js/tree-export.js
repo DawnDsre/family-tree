@@ -81,7 +81,14 @@
     const legendH = 26 + Math.max(1, legendRows.length) * 24 + 16;
     const treeTop = headerH;
     const legendTop = treeTop + info.H + 30;
-    const H = legendTop + legendH + 20;
+    const identityTitleY = legendTop + 30 + legendRows.length * 24 + 6;
+    const identityItemsY = identityTitleY + 20;
+    const H = identityItemsY + 42;
+    const G = S.GENDER;
+    const SP = S.SPOUSE;
+    const lightGender = th.id === 'night'
+      ? { M: '#7fb6ec', F: '#f2a4c0', U: '#b7c4bd', spouse: '#e8c27a' }
+      : { M: G.M.color, F: G.F.color, U: G.U.color, spouse: SP.color };
 
     const out = [];
     out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" font-family="-apple-system, BlinkMacSystemFont, \'PingFang SC\', \'Microsoft YaHei\', \'Noto Sans CJK SC\', sans-serif">');
@@ -155,38 +162,59 @@
       });
     });
 
-    // 节点卡片
+    // 节点卡片（头像按性别上色，配偶金边并带旗标，分类色保留在左侧色条与分类徽标）
     let clipSeq = 0;
+    const textW = (str, size) => {
+      let w = 0;
+      for (const ch of String(str || '')) w += ch.charCodeAt(0) > 255 ? size : size * 0.56;
+      return w;
+    };
     info.pos.forEach((p, id) => {
       const person = index.persons.get(id) || {};
       const cat = R.catFor(info, id);
       const pal = cat.palette;
       const isRoot = id === rootId;
+      const isSpouse = !isRoot && info.spouseIds && info.spouseIds.has(id);
+      const gp = person.gender === 'M' ? G.M : person.gender === 'F' ? G.F : G.U;
       const rank = global.BirthRank ? global.BirthRank.of(person) : '';
       const nameMax = rank ? 4 : 6;
       const g = [];
       g.push('<g transform="translate(' + p.x + ',' + p.y + ')">');
-      g.push('<rect x="0" y="0" width="' + NODE_W + '" height="' + NODE_H + '" rx="14" fill="' + th.card + '" stroke="' + (isRoot ? th.accent : th.cardStroke) + '" stroke-width="' + (isRoot ? '2' : '1.2') + '"/>');
+      g.push('<rect x="0" y="0" width="' + NODE_W + '" height="' + NODE_H + '" rx="14" fill="' + th.card + '" stroke="' + (isRoot ? th.accent : isSpouse ? '#c79a46' : gp.border) + '" stroke-width="' + (isRoot ? '2' : isSpouse ? '1.7' : '1.2') + '"/>');
       g.push('<rect x="0" y="12" width="3.6" height="' + (NODE_H - 24) + '" rx="1.8" fill="' + pal.color + '"/>');
       if (person.photo) {
         const cid = 'exp-c' + (++clipSeq);
         g.push('<clipPath id="' + cid + '"><circle cx="32" cy="42" r="18"/></clipPath>');
         g.push('<image href="' + esc(person.photo) + '" x="14" y="24" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + cid + ')"/>');
-        g.push('<circle cx="32" cy="42" r="18" fill="none" stroke="' + pal.border + '" stroke-width="1"/>');
+        g.push('<circle cx="32" cy="42" r="18" fill="none" stroke="' + gp.color + '" stroke-width="1.6"/>');
       } else {
         const ch = String(person.name || '?').trim().slice(0, 1) || '?';
-        g.push('<circle cx="32" cy="42" r="18" fill="' + pal.soft + '" stroke="' + pal.border + '" stroke-width="1"/>');
-        g.push('<text x="32" y="47.5" font-size="15" font-weight="700" text-anchor="middle" fill="' + pal.color + '">' + esc(ch) + '</text>');
+        g.push('<circle cx="32" cy="42" r="18" fill="' + gp.color + '" stroke="' + gp.color + '" stroke-width="1"/>');
+        g.push('<text x="32" y="47.5" font-size="15" font-weight="700" text-anchor="middle" fill="#ffffff">' + esc(ch) + '</text>');
+      }
+      // 头像右下角性别小徽标
+      if (person.gender === 'M' || person.gender === 'F') {
+        g.push('<circle cx="46" cy="55" r="7" fill="' + th.card + '" stroke="' + gp.color + '" stroke-width="1.2"/>');
+        g.push('<text x="46" y="58.6" font-size="9.5" font-weight="700" text-anchor="middle" fill="' + lightGender[person.gender] + '">' + (person.gender === 'M' ? '♂' : '♀') + '</text>');
       }
       g.push('<text x="60" y="31" font-size="14.5" font-weight="700" fill="' + th.text + '">' + esc(truncate(person.name || '未命名', nameMax)) + '</text>');
       if (rank) {
         g.push('<text x="' + (60 + Math.min(nameMax, String(person.name || '').length) * 14.5 + 4) + '" y="30.5" font-size="10" fill="' + th.muted + '">' + esc(rank) + '</text>');
       }
-      const gt = person.gender === 'M' ? '男' : person.gender === 'F' ? '女' : '未详';
-      g.push('<text x="60" y="49" font-size="10.5" fill="' + th.muted + '">' + esc(truncate(compactLife(person) + ' · ' + gt, 16)) + '</text>');
+      const lifeStr = truncate(compactLife(person), 11);
+      g.push('<text x="60" y="49" font-size="10.5" fill="' + th.muted + '">' + esc(lifeStr) + '</text>');
+      const gx = Math.min(120, 60 + textW(lifeStr, 10.5) + 5);
+      const gt = person.gender === 'M' ? '♂ 男' : person.gender === 'F' ? '♀ 女' : '未详';
+      g.push('<text x="' + gx + '" y="49" font-size="9.8" font-weight="700" fill="' + (person.gender === 'M' ? lightGender.M : person.gender === 'F' ? lightGender.F : lightGender.U) + '">' + gt + '</text>');
       const chipW = Math.max(40, Math.round(cat.label.length * 10.4 + 16));
-      g.push('<rect x="60" y="57" width="' + chipW + '" height="17" rx="8.5" fill="' + pal.color + '"/>');
-      g.push('<text x="' + (60 + chipW / 2) + '" y="69.3" font-size="9.8" font-weight="600" text-anchor="middle" fill="#ffffff">' + esc(cat.label) + '</text>');
+      g.push('<rect x="60" y="57" width="' + chipW + '" height="17" rx="8.5" fill="' + pal.soft + '" stroke="' + pal.border + '" stroke-width="0.8"/>');
+      g.push('<text x="' + (60 + chipW / 2) + '" y="69.3" font-size="9.8" font-weight="600" text-anchor="middle" fill="' + pal.color + '">' + esc(cat.label) + '</text>');
+      // 旗标：中心 / 配偶
+      if (isRoot || isSpouse) {
+        const fw = 34, fx = 8, fy = -9;
+        g.push('<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="17" rx="5" fill="' + (isRoot ? th.accent : '#b9883c') + '"/>');
+        g.push('<text x="' + (fx + fw / 2) + '" y="' + (fy + 12) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">' + (isRoot ? '中心' : '配偶') + '</text>');
+      }
       g.push('</g>');
       out.push(g.join(''));
     });
@@ -205,7 +233,21 @@
         x += w;
       });
     });
-    out.push('<text x="' + (W - marginX) + '" y="' + (H - 30) + '" font-size="10.5" text-anchor="end" fill="' + th.muted + '">本地离线生成 · 数据不出本机</text>');
+    // 身份图例（男 / 女 / 未详 / 配偶）
+    out.push('<text x="' + marginX + '" y="' + identityTitleY + '" font-size="11.5" font-weight="600" letter-spacing="1" fill="' + th.muted + '">身份图例 · 头像与旗标固定配色，不随分类变化</text>');
+    const idc = info.identity || { M: 0, F: 0, U: 0, spouse: 0 };
+    const identityItems = [];
+    identityItems.push({ label: '男', count: idc.M, color: lightGender.M });
+    identityItems.push({ label: '女', count: idc.F, color: lightGender.F });
+    if (idc.U > 0) identityItems.push({ label: '未详', count: idc.U, color: lightGender.U });
+    if (idc.spouse > 0) identityItems.push({ label: '配偶', count: idc.spouse, color: lightGender.spouse });
+    let ix = marginX;
+    identityItems.forEach((it) => {
+      out.push('<circle cx="' + (ix + 5) + '" cy="' + (identityItemsY - 4) + '" r="5" fill="' + it.color + '"/>');
+      out.push('<text x="' + (ix + 17) + '" y="' + identityItemsY + '" font-size="12" font-weight="600" fill="' + th.text + '">' + esc(it.label) + '<tspan fill="' + th.muted + '" font-size="11" font-weight="400">  ' + it.count + '</tspan></text>');
+      ix += 20 + it.label.length * 12.2 + 10 + String(it.count).length * 7 + 22;
+    });
+    out.push('<text x="' + (W - marginX) + '" y="' + (H - 20) + '" font-size="10.5" text-anchor="end" fill="' + th.muted + '">本地离线生成 · 数据不出本机</text>');
     out.push('</svg>');
 
     return { svg: out.join(''), width: W, height: H };

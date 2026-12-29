@@ -5,9 +5,23 @@
   const DIMENSIONS = [
     { id: 'generation', label: '世代辈分', desc: '按与中心成员的代数划分' },
     { id: 'role', label: '亲属角色', desc: '按直系、旁系与姻亲关系划分' },
+    { id: 'gender', label: '性别', desc: '按男、女、未详分色；配偶另以金色旗标与金边标识' },
     { id: 'rank', label: '子女排行', desc: '按子女排行标识划分' },
     { id: 'tags', label: '成员标签', desc: '按成员自定义标签划分' }
   ];
+
+  // 性别与身份固定色：不随分类维度变化，始终用于头像、性别徽标、配偶旗标与图例
+  const GENDER = {
+    M: { key: 'male', label: '男', glyph: '♂', color: '#245f9e', soft: '#e8f1fb', border: '#b3cdea', deep: '#1b4c82', grad: 'linear-gradient(150deg, #4a8acb 0%, #245f9e 100%)' },
+    F: { key: 'female', label: '女', glyph: '♀', color: '#a8436a', soft: '#fbeef3', border: '#e8bfd0', deep: '#8c3357', grad: 'linear-gradient(150deg, #d2799b 0%, #a8436a 100%)' },
+    U: { key: 'unknown', label: '未详', glyph: '·', color: '#6b7872', soft: '#eef1ee', border: '#d3dad5', deep: '#58645e', grad: 'linear-gradient(150deg, #9da9a2 0%, #738079 100%)' }
+  };
+  const SPOUSE = { key: 'spouse', label: '配偶', color: '#9a6a1f', soft: '#fbf1dc', border: '#e0c085', deep: '#7d5414', grad: 'linear-gradient(150deg, #c99945 0%, #a27529 100%)' };
+
+  function genderOf(person) {
+    const g = person && (person.gender === 'M' || person.gender === 'F') ? person.gender : 'U';
+    return GENDER[g];
+  }
 
   const PALETTE = [
     { color: '#1b6b6b', soft: '#e7f3f2', border: '#a9d2cf' }, // 0 青
@@ -100,9 +114,18 @@
     return { key: 'tag-' + label, label, order: label === '未分类' ? 99 : 0, palette: palette(slot), sortLabel: label };
   }
 
+  function genderClass(person) {
+    const g = genderOf(person);
+    const pal = { color: g.color, soft: g.soft, border: g.border };
+    if (g === GENDER.M) return { key: 'id-male', label: '男', order: 0, palette: pal };
+    if (g === GENDER.F) return { key: 'id-female', label: '女', order: 1, palette: pal };
+    return { key: 'id-unknown', label: '未详', order: 2, palette: pal };
+  }
+
   function classify(person, ctx, dimension) {
     const dim = dimension || 'generation';
     if (dim === 'role') return roleClass(ctx.lv, ctx.isSpouseOnly, ctx.isRoot, ctx.bloodUp.has(ctx.id), ctx.bloodDown.has(ctx.id));
+    if (dim === 'gender') return genderClass(person, ctx.isSpouseOnly);
     if (dim === 'rank') return rankClass(person);
     if (dim === 'tags') return tagClass(person);
     return generationClass(ctx.lv, ctx.isSpouseOnly);
@@ -293,14 +316,22 @@
     });
 
     const legend = Array.from(cats.values()).sort((a, b) => {
-      if (o.classifyBy === 'generation' || o.classifyBy === 'role') return a.order - b.order;
+      if (o.classifyBy === 'generation' || o.classifyBy === 'role' || o.classifyBy === 'gender') return a.order - b.order;
       return String(a.sortLabel || a.label).localeCompare(String(b.sortLabel || b.label), 'zh-CN') || (a.order - b.order);
+    });
+
+    // 身份统计：固定用于性别 / 配偶图例（与分类维度无关）
+    const identity = { M: 0, F: 0, U: 0, spouse: 0 };
+    pos.forEach((_, id) => {
+      const person = index.persons.get(id) || {};
+      identity[genderOf(person) === GENDER.M ? 'M' : genderOf(person) === GENDER.F ? 'F' : 'U']++;
+      if (spouseIds.has(id) && id !== rootId) identity.spouse++;
     });
 
     return {
       opts: o, index, levels, byLevel: orderOf, sortedLevels, pos, pathOf, rootId,
       stateRelations: state.relations || [],
-      spouseIds, bloodUp, bloodDown, cats, legend, W, H, units, familyEdges,
+      spouseIds, bloodUp, bloodDown, cats, legend, identity, W, H, units, familyEdges,
       geom: { COL, ROW, NODE_W, NODE_H, PAD_Y, GUTTER_L, AXIS }
     };
   }
@@ -323,6 +354,6 @@
   }
 
   global.FamilyTreeStyle = {
-    DIMENSIONS, PALETTE, computeTree, classify, renderLegend, genLabel, esc
+    DIMENSIONS, PALETTE, GENDER, SPOUSE, genderOf, computeTree, classify, renderLegend, genLabel, esc
   };
 })(window);

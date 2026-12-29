@@ -1,4 +1,4 @@
-const CACHE = 'family-tree-local-v13';
+const CACHE = 'family-tree-local-v14';
 const PREFIX = 'family-tree-local-';
 const ASSETS = [
   './',
@@ -10,6 +10,8 @@ const ASSETS = [
   './js/db.js',
   './js/birth-date.js',
   './js/birth-rank.js',
+  './js/place-data.js',
+  './js/place.js',
   './js/kinship.js',
   './js/family-units.js',
   './js/gedcom.js',

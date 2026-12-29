@@ -37,10 +37,12 @@
     const vw = els.viewport.clientWidth || 800;
     const vh = els.viewport.clientHeight || 520;
     const padX = 36, padY = 32;
-    const k = clamp(Math.min((vw - padX * 2) / world.W, (vh - padY * 2) / world.H), MIN_K, 1.05);
+    const fitK = Math.min((vw - padX * 2) / world.W, (vh - padY * 2) / world.H);
+    // 窄屏上若整棵树压缩过度会难以辨认：保留可读的最小比例，改为左右拖动查看（仍可双指/按钮缩放）
+    const k = clamp(vw < 700 ? Math.max(fitK, 0.62) : fitK, MIN_K, 1.05);
     view.k = k;
     view.tx = (vw - world.W * k) / 2;
-    view.ty = Math.max(20, (vh - world.H * k) / 2);
+    view.ty = Math.max(18, (vh - world.H * k) / 2);
     userAdjusted = false;
     apply(!!animate);
   }

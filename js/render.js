@@ -102,6 +102,19 @@
     return '<svg class="ft-edges" xmlns="http://www.w3.org/2000/svg" width="' + info.W + '" height="' + info.H + '" viewBox="0 0 ' + info.W + ' ' + info.H + '" aria-hidden="true">' + out.join('') + '</svg>';
   }
 
+  // 世代分层底纹：每代一条横向纸色带，帮助视觉分组（位于连线与卡片下方）
+  function renderBands(info) {
+    if (!info || !info.geom) return '';
+    const g = info.geom;
+    const out = [];
+    info.sortedLevels.forEach((lv, li) => {
+      const top = g.PAD_Y + li * g.ROW - 15;
+      const height = g.NODE_H + 34;
+      out.push('<span class="ft-band' + (li % 2 ? ' is-alt' : '') + '" aria-hidden="true" style="left:14px;top:' + top + 'px;width:' + Math.max(120, info.W - 28) + 'px;height:' + height + 'px"></span>');
+    });
+    return out.join('');
+  }
+
   function renderGenerationLabels(info) {
     const S = global.FamilyTreeStyle;
     const out = [];
@@ -128,31 +141,41 @@
     const BR = global.BirthRank;
     const cat = catFor(info, id);
     const pal = cat.palette;
+    const G = S.genderOf ? S.genderOf(person) : { key: 'unknown', label: '未详', glyph: '', color: '#6b7872', soft: '#eef1ee', border: '#d3dad5', deep: '#58645e' };
+    const isSpouse = !!(info.spouseIds && info.spouseIds.has(id) && id !== rootId);
     const rank = BR ? BR.of(person) : '';
     const years = lifespan(person);
-    const gender = genderText(person.gender);
-    const cls = ['ft-card'];
+    const genderLabel = G.label;
+    const gCls = G.key === 'male' ? 'is-male' : G.key === 'female' ? 'is-female' : 'is-gender-unknown';
+    const cls = ['ft-card', gCls];
     if (plain) cls.push('is-plain');
     if (id === rootId) cls.push('is-root');
+    if (isSpouse) cls.push('is-spouse');
     if (id === selectedId) cls.push('is-selected');
-    if (!person.gender || person.gender === 'U') cls.push('is-unknown');
     if (flashId && id === flashId) cls.push('is-flash');
     const avatar = person.photo
       ? '<img src="' + esc(person.photo) + '" alt="">'
       : '<span>' + esc(firstChar(person.name)) + '</span>';
-    const title = (person.name || '未命名') + ' · ' + cat.label + ' · ' + years + ' · ' + gender;
+    const sexGlyph = (G.key === 'male' || G.key === 'female')
+      ? '<span class="ft-sex" aria-hidden="true">' + G.glyph + '</span>' : '';
+    const title = (person.name || '未命名') + ' · ' + genderLabel + (isSpouse ? '（配偶）' : '') + ' · ' + cat.label + ' · ' + years;
     const W = info.geom.NODE_W, H = info.geom.NODE_H;
     const a11y = plain
       ? ' aria-label="' + esc(title) + '"'
       : ' role="button" tabindex="0" aria-label="' + esc(title) + '，点击查看成员资料"';
-    return '<div class="' + cls.join(' ') + '" data-person-id="' + esc(id) + '"' + a11y + ' title="' + esc(title) + '"' +
-      ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + W + 'px;height:' + H + 'px;--cat:' + pal.color + ';--cat-soft:' + pal.soft + ';--cat-border:' + pal.border + '">' +
+    const flag = id === rootId
+      ? '<span class="ft-root-flag ft-flag ft-flag-root">中心</span>'
+      : (isSpouse ? '<span class="ft-flag ft-flag-spouse">配偶</span>' : '');
+    return '<div class="' + cls.join(' ') + '" data-person-id="' + esc(id) + '" data-gender="' + esc(G.key) + '"' +
+      (isSpouse ? ' data-spouse="1"' : '') + a11y + ' title="' + esc(title) + '"' +
+      ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + W + 'px;height:' + H + 'px;--cat:' + pal.color + ';--cat-soft:' + pal.soft + ';--cat-border:' + pal.border + ';--g:' + G.color + ';--g-soft:' + G.soft + ';--g-border:' + G.border + ';--g-deep:' + G.deep + '">' +
       '<span class="ft-card-accent" aria-hidden="true"></span>' +
-      '<span class="ft-avatar' + (person.photo ? ' has-photo' : '') + '">' + avatar + '</span>' +
+      '<span class="ft-avatar' + (person.photo ? ' has-photo' : '') + '">' + avatar + sexGlyph + '</span>' +
       '<span class="ft-card-body">' +
         '<span class="ft-name-row"><span class="ft-name">' + esc(person.name || '未命名') + '</span>' +
           (rank ? '<span class="ft-rank">' + esc(rank) + '</span>' : '') + '</span>' +
-        '<span class="ft-life">' + esc(years) + ' · ' + esc(gender) + '</span>' +
+        '<span class="ft-life-row"><span class="ft-life">' + esc(years) + '</span>' +
+          '<span class="ft-gender ft-gender-' + G.key + '">' + (G.glyph ? G.glyph + ' ' : '') + esc(genderLabel) + '</span></span>' +
         '<span class="ft-cat-chip">' + esc(cat.label) + '</span>' +
       '</span>' +
       (plain ? '' : '<span class="ft-tools">' +
@@ -160,7 +183,7 @@
         '<button type="button" class="ft-tool ft-tool-danger" data-act="delete-person" data-id="' + esc(id) + '" title="删除成员" aria-label="删除' + esc(person.name || '未命名') + '">' + ICON_TRASH + '</button>' +
         '<button type="button" class="ft-tool ft-tool-add" data-act="quick-add-menu" data-id="' + esc(id) + '" title="添加亲属" aria-label="为' + esc(person.name || '未命名') + '添加亲属">' + ICON_PLUS + '</button>' +
       '</span>') +
-      (id === rootId ? '<span class="ft-root-flag">中心</span>' : '') +
+      flag +
       '</div>';
   }
 
@@ -172,14 +195,31 @@
 
   function renderLegend(info) {
     if (!info) return '';
-    return '<div class="tree-legend" aria-label="分类图例">' + info.legend.map((c) =>
+    const S = global.FamilyTreeStyle;
+    const G = S.GENDER || {};
+    const SP = S.SPOUSE || { color: '#9a6a1f', soft: '#fbf1dc', border: '#e0c085', label: '配偶' };
+    const catPills = info.legend.map((c) =>
       '<span class="lg-pill" style="--cat:' + c.palette.color + ';--cat-soft:' + c.palette.soft + ';--cat-border:' + c.palette.border + '" title="' + esc(c.label) + '：' + c.count + ' 人">' +
         '<i></i><span>' + esc(c.label) + '</span><em>' + c.count + '</em></span>'
-    ).join('') + '</div>';
+    ).join('');
+    const idc = info.identity || { M: 0, F: 0, U: 0, spouse: 0 };
+    const idPill = (pal, label, count, title) =>
+      '<span class="lg-pill lg-id" style="--cat:' + pal.color + ';--cat-soft:' + pal.soft + ';--cat-border:' + pal.border + '" title="' + esc(title || (label + '：' + count + ' 人')) + '">' +
+        '<i></i><span>' + esc(label) + '</span><em>' + count + '</em></span>';
+    const idPills = [];
+    if (G.M) idPills.push(idPill(G.M, '男', idc.M, '男性成员：' + idc.M + ' 人（蓝色头像与性别标识）'));
+    if (G.F) idPills.push(idPill(G.F, '女', idc.F, '女性成员：' + idc.F + ' 人（玫红头像与性别标识）'));
+    if (G.U && idc.U > 0) idPills.push(idPill(G.U, '未详', idc.U, '性别未详：' + idc.U + ' 人（灰色头像）'));
+    if (idc.spouse > 0) idPills.push(idPill(SP, '配偶', idc.spouse, '配偶（姻亲）：' + idc.spouse + ' 人（金色边框与「配偶」旗标）'));
+    return '<div class="tree-legend" aria-label="分类与身份图例">' +
+      '<div class="lg-group"><span class="lg-group-label">分类</span>' + catPills + '</div>' +
+      '<span class="lg-sep" aria-hidden="true"></span>' +
+      '<div class="lg-group"><span class="lg-group-label">身份</span>' + idPills.join('') + '</div>' +
+      '</div>';
   }
 
   global.FamilyRender = {
-    esc, renderEdges, renderCards, renderCard, renderGenerationLabels, renderLegend,
+    esc, renderEdges, renderCards, renderCard, renderBands, renderGenerationLabels, renderLegend,
     catFor, lifespan, genderText, firstChar, truncate
   };
 })(window);
