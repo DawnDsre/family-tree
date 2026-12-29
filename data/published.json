@@ -1,11 +1,11 @@
 {
   "format": "family-tree-published",
   "version": 1,
-  "publishedAt": "2026-12-29T09:09:03.735Z",
+  "publishedAt": "2026-12-29T09:09:56.426Z",
   "title": "家族世系图（陆良马军营郭家村）",
   "generator": "家谱 · 本地离线族谱",
   "rootId": "demo-01",
-  "stateHash": "0e8ffe02",
+  "stateHash": "2eecc998",
   "desensitize": {
     "names": true,
     "dates": true,
@@ -21,11 +21,11 @@
       "精确出生日期",
       "地点",
       "生平与备注",
-      "子女排行标识",
-      "照片"
+      "照片",
+      "子女排行标识"
     ],
-    "personCount": 20,
-    "relationCount": 26
+    "personCount": 21,
+    "relationCount": 28
   },
   "data": {
     "format": "family-tree-local-desensitized",
@@ -33,8 +33,21 @@
     "note": "公开只读脱敏副本：姓名以编号替代，年份归整至十年，不含照片、生平、备注、地点与排行。",
     "persons": [
       {
-        "id": "21f1aefe-5733-4db4-91af-7c8e2f3d427f",
+        "id": "11ffc535-cd89-4e73-b379-3ea2c7f5d732",
         "name": "成员001",
+        "gender": "M",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "21f1aefe-5733-4db4-91af-7c8e2f3d427f",
+        "name": "成员002",
         "gender": "F",
         "birthYear": 2010,
         "deathYear": null,
@@ -47,7 +60,7 @@
       },
       {
         "id": "35aa28a6-7f3d-41d6-86e0-4e14ce5c91a3",
-        "name": "成员002",
+        "name": "成员003",
         "gender": "M",
         "birthYear": 2020,
         "deathYear": null,
@@ -60,7 +73,7 @@
       },
       {
         "id": "3fa14c48-336f-420a-9318-7d74c230be00",
-        "name": "成员003",
+        "name": "成员004",
         "gender": "M",
         "birthYear": null,
         "deathYear": null,
@@ -73,19 +86,6 @@
       },
       {
         "id": "406b6829-ba89-4543-80d7-bcdefcc95dd6",
-        "name": "成员004",
-        "gender": "F",
-        "birthYear": null,
-        "deathYear": null,
-        "birthDecade": "",
-        "birthRank": "",
-        "courtesyName": "",
-        "photo": "",
-        "note": "",
-        "bio": ""
-      },
-      {
-        "id": "5527690f-17df-453c-9913-d2df18a4f47c",
         "name": "成员005",
         "gender": "F",
         "birthYear": null,
@@ -98,8 +98,21 @@
         "bio": ""
       },
       {
-        "id": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "id": "5527690f-17df-453c-9913-d2df18a4f47c",
         "name": "成员006",
+        "gender": "F",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "56eba23d-95fb-4f6c-8e0f-dbb8deeb80b1",
+        "name": "成员007",
         "gender": "M",
         "birthYear": 1990,
         "deathYear": null,
@@ -112,7 +125,7 @@
       },
       {
         "id": "8cd94841-d6ea-466b-a540-d1f2040df490",
-        "name": "成员007",
+        "name": "成员008",
         "gender": "F",
         "birthYear": 1990,
         "deathYear": null,
@@ -125,7 +138,7 @@
       },
       {
         "id": "8ea8bce3-4444-4654-a795-bbee9f8c54bc",
-        "name": "成员008",
+        "name": "成员009",
         "gender": "F",
         "birthYear": 1940,
         "deathYear": null,
@@ -138,19 +151,6 @@
       },
       {
         "id": "a2676a5b-e366-4b20-8071-cf0629c04f07",
-        "name": "成员009",
-        "gender": "M",
-        "birthYear": null,
-        "deathYear": null,
-        "birthDecade": "",
-        "birthRank": "",
-        "courtesyName": "",
-        "photo": "",
-        "note": "",
-        "bio": ""
-      },
-      {
-        "id": "a3f1c06a-78d1-49db-a1ee-75c4558e03e1",
         "name": "成员010",
         "gender": "M",
         "birthYear": null,
@@ -163,7 +163,7 @@
         "bio": ""
       },
       {
-        "id": "ae55693d-15e5-4ef1-8c9f-3f49bde53178",
+        "id": "a3f1c06a-78d1-49db-a1ee-75c4558e03e1",
         "name": "成员011",
         "gender": "M",
         "birthYear": null,
@@ -176,8 +176,21 @@
         "bio": ""
       },
       {
-        "id": "b4305461-5299-4e9b-916d-83a3def49318",
+        "id": "ae55693d-15e5-4ef1-8c9f-3f49bde53178",
         "name": "成员012",
+        "gender": "M",
+        "birthYear": null,
+        "deathYear": null,
+        "birthDecade": "",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "b4305461-5299-4e9b-916d-83a3def49318",
+        "name": "成员013",
         "gender": "F",
         "birthYear": 1960,
         "deathYear": null,
@@ -190,7 +203,7 @@
       },
       {
         "id": "b619a48f-2812-4393-b311-67ce0b8dcf90",
-        "name": "成员013",
+        "name": "成员014",
         "gender": "F",
         "birthYear": null,
         "deathYear": null,
@@ -203,7 +216,7 @@
       },
       {
         "id": "demo-01",
-        "name": "成员014",
+        "name": "成员015",
         "gender": "M",
         "birthYear": 1960,
         "deathYear": null,
@@ -216,7 +229,7 @@
       },
       {
         "id": "demo-03",
-        "name": "成员015",
+        "name": "成员016",
         "gender": "F",
         "birthYear": 1980,
         "deathYear": null,
@@ -229,7 +242,7 @@
       },
       {
         "id": "demo-04",
-        "name": "成员016",
+        "name": "成员017",
         "gender": "M",
         "birthYear": 1980,
         "deathYear": null,
@@ -242,7 +255,7 @@
       },
       {
         "id": "demo-07",
-        "name": "成员017",
+        "name": "成员018",
         "gender": "F",
         "birthYear": 2010,
         "deathYear": null,
@@ -255,7 +268,7 @@
       },
       {
         "id": "demo-09",
-        "name": "成员018",
+        "name": "成员019",
         "gender": "M",
         "birthYear": 1990,
         "deathYear": null,
@@ -268,7 +281,7 @@
       },
       {
         "id": "demo-10",
-        "name": "成员019",
+        "name": "成员020",
         "gender": "F",
         "birthYear": 1990,
         "deathYear": null,
@@ -281,7 +294,7 @@
       },
       {
         "id": "e85b7870-8310-4140-96c7-e52e3a8e3d71",
-        "name": "成员020",
+        "name": "成员021",
         "gender": "F",
         "birthYear": null,
         "deathYear": null,
@@ -294,6 +307,14 @@
       }
     ],
     "relations": [
+      {
+        "id": "0366be84-3f4e-4c9e-9e1b-36ad18ab598e",
+        "type": "PARENT_CHILD",
+        "from": "406b6829-ba89-4543-80d7-bcdefcc95dd6",
+        "to": "11ffc535-cd89-4e73-b379-3ea2c7f5d732",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
       {
         "id": "23b04872-6bf1-4e57-a271-ace9eb568b39",
         "type": "PARENT_CHILD",
@@ -388,6 +409,14 @@
         "from": "3fa14c48-336f-420a-9318-7d74c230be00",
         "to": "8ea8bce3-4444-4654-a795-bbee9f8c54bc",
         "subtype": "married",
+        "confidence": "certain"
+      },
+      {
+        "id": "a6f29e9f-c1a9-494a-bde9-eaff347b493e",
+        "type": "PARENT_CHILD",
+        "from": "ae55693d-15e5-4ef1-8c9f-3f49bde53178",
+        "to": "11ffc535-cd89-4e73-b379-3ea2c7f5d732",
+        "subtype": "biological",
         "confidence": "certain"
       },
       {
