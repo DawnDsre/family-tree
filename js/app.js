@@ -15,7 +15,7 @@
   let rootId = null;
   let selectedId = null;
   let firstLoad = true;
-  let treeOpts = { up: 3, down: 3, showSpouses: true, showExtended: false, classifyBy: 'generation' };
+  let treeOpts = { up: 3, down: 3, showSpouses: true, showExtended: false, extOpen: [], classifyBy: 'generation' };
   let treeInfo = null;
   let treeLayoutKey = '';
   let forceFit = false;
@@ -160,14 +160,59 @@
   // ============================================================
   // 数据加载与刷新
   // ============================================================
+  // 当前登录账号（本机模式为 local）：不同账号各自记住自行选择的世界图中心，互不覆盖
+  function currentAccount() {
+    try {
+      const c = global.FamilyOnline && global.FamilyOnline.getCreds ? global.FamilyOnline.getCreds() : null;
+      return c && c.account ? String(c.account) : 'local';
+    } catch (e) { return 'local'; }
+  }
+  function centerKey() {
+    const docId = (global.FamilyDocs && global.FamilyDocs.activeId && global.FamilyDocs.activeId()) || 'local';
+    return 'ft.tree.center.' + currentAccount() + '.' + docId;
+  }
+  function readCenterPref(validIds) {
+    try {
+      const v = global.localStorage.getItem(centerKey());
+      if (v && (!validIds || validIds.has(v))) return v;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function writeCenterPref(id) {
+    try { if (id) global.localStorage.setItem(centerKey(), id); } catch (e) { /* ignore */ }
+  }
+
   function revealInTreeNeeded(id) {
     if (!id) return;
-    if (!rootId) { rootId = id; return; }
+    if (!rootId) { rootId = id; writeCenterPref(id); return; }
     // 尚无任何亲属关系的孤立成员不改变当前世系中心，避免新增成员后整棵树被替换
     const linked = state.relations.some((r) => r.from === id || r.to === id);
     if (!linked) return;
     const info = S.computeTree(state, rootId, treeOpts);
-    if (!info || !info.pos.has(id)) rootId = id;
+    if (info && info.pos.has(id)) return;
+    // 若新成员属于某个已收起的扩展亲属分支，优先只展开该分支，避免无故切换当前中心
+    const full = S.computeTree(state, rootId, Object.assign({}, treeOpts, { showExtended: true, extOpen: null }));
+    if (full && full.pos.has(id)) {
+      const bid = full.extBranchOf ? full.extBranchOf.get(id) : '';
+      if (bid) {
+        const open = Array.isArray(treeOpts.extOpen) ? treeOpts.extOpen.slice() : [];
+        if (open.indexOf(bid) < 0) open.push(bid);
+        treeOpts.showExtended = true;
+        treeOpts.extOpen = open;
+        treeLayoutKey = '';
+        forceFit = true;
+      }
+      return;
+    }
+    // 超出当前世代范围的新成员：将中心调整到该成员以便完整显示其亲属关系
+    if (rootId !== id) {
+      rootId = id;
+      writeCenterPref(id);
+      treeOpts.showExtended = false;
+      treeOpts.extOpen = [];
+      treeLayoutKey = '';
+      forceFit = true;
+    }
   }
 
   function refresh(opts) {
@@ -180,6 +225,13 @@
         if (rootId === o.deletedId) rootId = null;
       }
       if (o.rootId && ids.has(o.rootId)) rootId = o.rootId;
+      // 中心成员选择按账号 + 文档记忆；没有记录时沿用文档保存的中心或默认可作为起点的祖先
+      const prefRoot = readCenterPref(ids);
+      if (prefRoot) rootId = prefRoot;
+      else if (!rootId || !ids.has(rootId)) {
+        const doc = global.FamilyDocs && global.FamilyDocs.activeDoc ? global.FamilyDocs.activeDoc() : null;
+        if (doc && doc.rootId && ids.has(doc.rootId)) rootId = doc.rootId;
+      }
       if (!rootId || !ids.has(rootId)) rootId = defaultRoot(state);
       if (o.selectId && ids.has(o.selectId)) selectedId = o.selectId;
       else if (firstLoad) selectedId = rootId;
@@ -276,13 +328,22 @@
     if (!info) { rootId = defaultRoot(state); info = S.computeTree(state, rootId, treeOpts); }
     if (!info) return;
     treeInfo = info;
-    const key = [rootId, treeOpts.up, treeOpts.down, treeOpts.showSpouses, treeOpts.showExtended, treeOpts.classifyBy, state.persons.length, state.relations.length].join('|');
+    // 与当前成员结构对齐：清理已不存在的扩展分支状态
+    const branchNow = new Set(((info.extStats && info.extStats.branches) || []).map((b) => b.id));
+    const extList = (treeOpts.showExtended && Array.isArray(treeOpts.extOpen) ? treeOpts.extOpen : [])
+      .filter((bid, i, arr) => branchNow.has(bid) && arr.indexOf(bid) === i);
+    treeOpts.extOpen = extList;
+    treeOpts.showExtended = extList.length > 0;
+    const key = [rootId, treeOpts.up, treeOpts.down, treeOpts.showSpouses, treeOpts.showExtended, extList.slice().sort().join(','), treeOpts.classifyBy, state.persons.length, state.relations.length].join('|');
     const reset = key !== treeLayoutKey || forceFit;
     treeLayoutKey = key;
     forceFit = false;
 
     const dim = S.DIMENSIONS.find((d) => d.id === treeOpts.classifyBy) || S.DIMENSIONS[0];
     const numOpts = (sel) => [0, 1, 2, 3, 4, 5].map((n) => '<option value="' + n + '"' + (sel === n ? ' selected' : '') + '>' + n + ' 代</option>').join('');
+    const eBranches = (info.extStats && info.extStats.branches) || [];
+    const openCount = eBranches.filter((b) => b.visible).length;
+    const extOn = openCount > 0;
 
     view.innerHTML =
       '<div class="tree-view">' +
@@ -293,7 +354,7 @@
             '<label class="inline-field"><span>下延</span><select id="tree-down" aria-label="下延代数">' + numOpts(treeOpts.down) + '</select></label>' +
             '<label class="inline-field"><span>分类</span><select id="tree-classify" aria-label="分类依据">' + S.DIMENSIONS.map((d) => '<option value="' + d.id + '"' + (treeOpts.classifyBy === d.id ? ' selected' : '') + '>' + d.label + '</option>').join('') + '</select></label>' +
             '<label class="inline-check"><input type="checkbox" id="tree-spouses"' + (treeOpts.showSpouses ? ' checked' : '') + '><span>含配偶</span></label>' +
-            '<label class="inline-check ext-check" title="默认收起配偶父母、兄弟姐妹等扩展亲属，避免影响主线层级辨识"><input type="checkbox" id="tree-extended"' + (treeOpts.showExtended ? ' checked' : '') + '><span>扩展亲属</span></label>' +
+            '<label class="inline-check ext-check" title="显示或隐藏全部扩展亲属分支；也可在图例下方分别显示/隐藏每个分支"><input type="checkbox" id="tree-extended"' + (extOn ? ' checked' : '') + '><span>扩展亲属</span></label>' +
           '</div>' +
           '<div class="tree-bar-group tree-bar-right">' +
             '<span class="stats-pills" aria-label="族谱统计">' +
@@ -305,8 +366,8 @@
         '</div>' +
         '<div class="tree-subbar">' +
           R.renderLegend(info) +
-          R.renderExtToggle(info) +
-          '<span class="tree-subhint">拖动空白平移 · 滚轮缩放 · 点击成员查看资料</span>' +
+          R.renderExtBranches(info) +
+          '<span class="tree-subhint">拖动空白平移 · 滚轮缩放 · 点击成员查看资料 · 悬停卡片可设为中心</span>' +
         '</div>' +
         '<div class="tree-content">' +
           '<div class="ft-viewport" id="ft-viewport" tabindex="0" aria-label="世系图画布">' +
@@ -330,7 +391,61 @@
         '</div>' +
       '</div>';
     mountCanvas(reset);
+    const extChk = $('#tree-extended');
+    if (extChk) extChk.indeterminate = openCount > 0 && openCount < eBranches.length;
     refreshInspector();
+  }
+
+  // 切换世系中心：按既定规则重新计算亲属层级、扩展分支与布局；按账号记住各自选择
+  function setTreeCenter(id, opts) {
+    const o = opts || {};
+    if (!state.persons.some((p) => p.id === id)) return false;
+    const changed = rootId !== id;
+    rootId = id;
+    if (o.select !== false) selectedId = id;
+    if (o.inspector === 'open') inspectorOpen = true;
+    else if (o.inspector === 'close') inspectorOpen = false;
+    if (changed) {
+      // 新中心对应新的扩展亲属分支体系：默认全部收起，避免旧分支状态误展开
+      treeOpts.showExtended = false;
+      treeOpts.extOpen = [];
+      writeCenterPref(id);
+      if (global.FamilyDocs) global.FamilyDocs.syncActive(state, { rootId: rootId });
+      treeLayoutKey = '';
+      forceFit = true;
+    }
+    if (currentView !== 'tree') {
+      currentView = 'tree';
+      try { history.replaceState(null, '', '#tree'); } catch (e) { /* ignore */ }
+      render();
+    } else {
+      renderTree();
+    }
+    if (!o.silent) toast(changed ? ('已将「' + nameOf(id) + '」设为世系中心，亲属关系与布局已重新计算') : ('「' + nameOf(id) + '」已是当前世系中心'));
+    return true;
+  }
+
+  function extBranchIds() {
+    return ((treeInfo && treeInfo.extStats && treeInfo.extStats.branches) || []).map((b) => b.id);
+  }
+  function applyExtBranches(openIds, rerender) {
+    const valid = new Set(extBranchIds());
+    treeOpts.extOpen = (openIds || []).filter((bid, i, arr) => valid.has(bid) && arr.indexOf(bid) === i);
+    treeOpts.showExtended = treeOpts.extOpen.length > 0;
+    treeLayoutKey = '';
+    forceFit = true;
+    if (rerender !== false) renderTree();
+  }
+  function toggleExtBranch(bid) {
+    if (!bid) return;
+    const branches = (treeInfo && treeInfo.extStats && treeInfo.extStats.branches) || [];
+    const hit = branches.find((b) => b.id === bid);
+    if (!hit) return;
+    const open = Array.isArray(treeOpts.extOpen) ? treeOpts.extOpen.slice() : [];
+    const idx = open.indexOf(bid);
+    if (idx >= 0) open.splice(idx, 1); else open.push(bid);
+    applyExtBranches(open);
+    toast(idx >= 0 ? ('已隐藏扩展亲属分支「' + hit.label + '」') : ('已显示扩展亲属分支「' + hit.label + '」，其他分支不受影响'));
   }
 
   function mountCanvas(reset) {
@@ -353,6 +468,7 @@
     const rank = BR ? BR.of(p) : '';
     const G = S.genderOf ? S.genderOf(p) : { key: 'unknown', label: '未详', glyph: '' };
     const isSpouse = !!(treeInfo && treeInfo.spouseIds && treeInfo.spouseIds.has(p.id) && p.id !== rootId);
+    const isCenter = p.id === rootId;
     const conf = { certain: '确定', probable: '较可能', uncertain: '待考' }[p.confidence || 'certain'] || '确定';
     const avatar = p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : esc(firstChar(p.name));
 
@@ -401,6 +517,7 @@
         '</div>' +
         '<div class="insp-actions">' +
           '<button type="button" class="btn btn-primary" data-act="edit-person" data-id="' + esc(p.id) + '">' + ico('edit') + '编辑资料</button>' +
+          '<button type="button" class="btn btn-center' + (isCenter ? ' is-current' : '') + '" data-act="set-tree-root" data-id="' + esc(p.id) + '"' + (isCenter ? ' disabled' : '') + ' title="' + (isCenter ? '当前已是世系中心' : '将该成员设为世系中心，按亲属规范重新计算布局') + '">' + ico('tree') + '<span>' + (isCenter ? '当前中心' : '设为中心') + '</span></button>' +
           '<button type="button" class="btn btn-danger-soft" data-act="delete-person" data-id="' + esc(p.id) + '" title="删除成员">' + ico('trash') + '删除</button>' +
         '</div>' +
         '<div class="insp-section">' +
@@ -414,7 +531,9 @@
           '<div class="quick-links">' +
             '<button type="button" class="link-btn" data-act="supplement-person" data-id="' + esc(p.id) + '">' + ico('plus') + '补充资料</button>' +
             '<button type="button" class="link-btn" data-act="manage-relations" data-id="' + esc(p.id) + '">' + ico('layers') + '关系管理</button>' +
-            '<button type="button" class="link-btn" data-act="set-tree-root" data-id="' + esc(p.id) + '">' + ico('tree') + '设为世系中心</button>' +
+            (isCenter
+              ? '<span class="link-btn is-current" aria-current="true">' + ico('tree') + '当前世系中心</span>'
+              : '<button type="button" class="link-btn" data-act="set-tree-root" data-id="' + esc(p.id) + '">' + ico('tree') + '设为世系中心</button>') +
           '</div>' +
         '</div>' +
         '<div class="insp-section">' +
@@ -469,11 +588,11 @@
       return;
     }
     if (!treeInfo || !treeInfo.pos.has(id)) {
-      rootId = id;
-      renderTree();
-    } else {
-      updateSelectionUI();
+      setTreeCenter(id, { inspector: 'open', silent: true });
+      setTimeout(() => { if (global.FamilyTreeCanvas) global.FamilyTreeCanvas.centerOn(id); }, 50);
+      return;
     }
+    updateSelectionUI();
     setTimeout(() => { if (global.FamilyTreeCanvas) global.FamilyTreeCanvas.centerOn(id); }, 30);
   }
 
@@ -965,12 +1084,7 @@
       }
       case 'set-tree-root':
         closeModal();
-        if (!state.persons.some((p) => p.id === id)) break;
-        rootId = id; selectedId = id; inspectorOpen = true;
-        currentView = 'tree';
-        treeLayoutKey = ''; forceFit = true;
-        render();
-        try { history.replaceState(null, '', '#tree'); } catch (e) {}
+        setTreeCenter(id, { inspector: 'open' });
         break;
       case 'open-export':
         closeModal();
@@ -993,12 +1107,19 @@
         break;
       case 'rel-mode': relMode = el.dataset.mode === 'list' ? 'list' : 'groups'; renderRelations(); break;
       case 'toggle-extended': {
-        treeOpts.showExtended = !treeOpts.showExtended;
-        treeLayoutKey = ''; forceFit = true;
-        renderTree();
-        toast(treeOpts.showExtended ? '已展开显示扩展亲属（完整卡片与关系）' : '已收起扩展亲属，仅保留主线成员与层级');
+        const anyVisible = !!(treeInfo && treeInfo.extStats && treeInfo.extStats.visible > 0);
+        if (anyVisible) {
+          applyExtBranches([]);
+          toast('已隐藏全部扩展亲属分支，仅保留主线成员与层级');
+        } else {
+          applyExtBranches(extBranchIds());
+          toast('已显示全部扩展亲属分支（完整卡片与关系）');
+        }
         break;
       }
+      case 'toggle-ext-branch':
+        toggleExtBranch(el.dataset.branch || '');
+        break;
       case 'audit-graph': auditAndNormalize(); break;
       case 'add-relation': closeModal(); global.FamilyEditors.openAddRelation(selectedId || undefined); break;
       case 'del-relation': askDeleteRelation(id); break;
@@ -1132,13 +1253,14 @@
     const el = ev.target;
     const id = el.id || '';
     if (id === 'tree-root') {
-      rootId = el.value; selectedId = rootId; inspectorOpen = false;
-      treeLayoutKey = ''; forceFit = true;
-      renderTree();
-    } else if (id === 'tree-up') { treeOpts.up = Number(el.value); renderTree(); }
-    else if (id === 'tree-down') { treeOpts.down = Number(el.value); renderTree(); }
-    else if (id === 'tree-spouses') { treeOpts.showSpouses = el.checked; renderTree(); }
-    else if (id === 'tree-extended') { treeOpts.showExtended = el.checked; treeLayoutKey = ''; forceFit = true; renderTree(); }
+      setTreeCenter(el.value, { inspector: 'close' });
+    } else if (id === 'tree-up') { treeOpts.up = Number(el.value); treeLayoutKey = ''; forceFit = true; renderTree(); }
+    else if (id === 'tree-down') { treeOpts.down = Number(el.value); treeLayoutKey = ''; forceFit = true; renderTree(); }
+    else if (id === 'tree-spouses') { treeOpts.showSpouses = el.checked; treeLayoutKey = ''; forceFit = true; renderTree(); }
+    else if (id === 'tree-extended') {
+      if (el.checked) applyExtBranches(extBranchIds());
+      else applyExtBranches([]);
+    }
     else if (id === 'tree-classify') { treeOpts.classifyBy = el.value; renderTree(); }
     else if (id === 'persons-gender') { personFilters.gender = el.value; updatePersonsList(); }
     else if (id === 'persons-rank') { personFilters.rank = el.value; updatePersonsList(); }
@@ -1240,7 +1362,8 @@
         onSwitch: async (doc) => {
           // 切换到另一文档：清空界面选择状态与查询结果，载入该文档并回到世系图继续编辑
           selectedId = null;
-          rootId = (doc && doc.rootId) || null;
+          rootId = readCenterPref() || (doc && doc.rootId) || null;
+          treeOpts.showExtended = false; treeOpts.extOpen = [];
           firstLoad = true;
           queryResult = null; queryA = null; queryB = null;
           desensPreview = null; graphAuditNotice = '';
@@ -1306,6 +1429,7 @@
           if (global.FamilyDocs) {
             try { await global.FamilyDocs.adoptOnline(payload || {}); } catch (e) { /* ignore */ }
           }
+          treeOpts.showExtended = false; treeOpts.extOpen = [];
           firstLoad = true;
           await refresh({ rootId: (payload && payload.rootId) || null, resetFit: true });
           if (global.FamilyPublish && global.FamilyPublish.recordSynced) {
@@ -1331,7 +1455,9 @@
     getView: () => currentView,
     getRootId: () => rootId,
     getSelectedId: () => selectedId,
-    getTreeOpts: () => Object.assign({}, treeOpts),
+    getTreeOpts: () => Object.assign({}, treeOpts, { extOpen: (treeOpts.extOpen || []).slice() }),
+    getTreeInfo: () => treeInfo,
+    setCenter: (id) => setTreeCenter(id, { silent: true, inspector: 'keep' }),
     refresh: refresh,
     setView: setView,
     selectPerson: selectPerson

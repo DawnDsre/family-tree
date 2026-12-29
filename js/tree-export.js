@@ -147,15 +147,22 @@
       if (!ps.length || !cs.length) return;
       const pPos = ps.map((p) => pos.get(p));
       const srcY = Math.max.apply(null, pPos.map((p) => p.y + NODE_H));
-      const srcX = ps.length >= 2 ? (pPos[0].x + pPos[pPos.length - 1].x) / 2 + NODE_W / 2 : pPos[0].x + NODE_W / 2;
+      const pCenters = pPos.map((p) => p.x + NODE_W / 2);
       const cPos = cs.map((c) => pos.get(c));
       const childY = Math.min.apply(null, cPos.map((p) => p.y));
       const busY = Math.min(childY - 26, srcY + 30);
       const xs = cPos.map((p) => p.x + NODE_W / 2);
-      const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
-      out.push('<path d="M' + srcX + ' ' + srcY + ' V' + busY + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
-      out.push('<circle cx="' + srcX + '" cy="' + srcY + '" r="2.8" fill="' + th.accent + '"/>');
-      if (xs.length > 1) out.push('<path d="M' + minX + ' ' + busY + ' H' + maxX + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
+      const coupleAdjacent = pPos.length === 2 &&
+        Math.abs(pPos[0].y - pPos[1].y) < 1 &&
+        Math.abs(pPos[0].x - pPos[1].x) <= COL + 0.5;
+      const srcPoints = coupleAdjacent ? [(pPos[0].x + pPos[1].x) / 2 + NODE_W / 2] : pCenters;
+      const minX = Math.min(Math.min.apply(null, srcPoints), Math.min.apply(null, xs));
+      const maxX = Math.max(Math.max.apply(null, srcPoints), Math.max.apply(null, xs));
+      srcPoints.forEach((sx) => {
+        out.push('<path d="M' + sx + ' ' + srcY + ' V' + busY + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
+        out.push('<circle cx="' + sx + '" cy="' + srcY + '" r="2.8" fill="' + th.accent + '"/>');
+      });
+      if (maxX - minX > 0.5) out.push('<path d="M' + minX + ' ' + busY + ' H' + maxX + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
       xs.forEach((cx) => {
         out.push('<path d="M' + cx + ' ' + busY + ' V' + childY + '" fill="none" stroke="' + th.line + '" stroke-width="1.5" stroke-linecap="round"/>');
         out.push('<circle cx="' + cx + '" cy="' + childY + '" r="2.8" fill="' + th.line + '"/>');
@@ -175,6 +182,7 @@
       const pal = cat.palette;
       const isRoot = id === rootId;
       const isSpouse = !isRoot && info.spouseIds && info.spouseIds.has(id);
+      const isExtended = !isRoot && !isSpouse && !!(info.mainIds && !info.mainIds.has(id));
       const gp = person.gender === 'M' ? G.M : person.gender === 'F' ? G.F : G.U;
       const rank = global.BirthRank ? global.BirthRank.of(person) : '';
       const nameMax = rank ? 4 : 6;
@@ -209,11 +217,13 @@
       const chipW = Math.max(40, Math.round(cat.label.length * 10.4 + 16));
       g.push('<rect x="60" y="57" width="' + chipW + '" height="17" rx="8.5" fill="' + pal.soft + '" stroke="' + pal.border + '" stroke-width="0.8"/>');
       g.push('<text x="' + (60 + chipW / 2) + '" y="69.3" font-size="9.8" font-weight="600" text-anchor="middle" fill="' + pal.color + '">' + esc(cat.label) + '</text>');
-      // 旗标：中心 / 配偶
-      if (isRoot || isSpouse) {
-        const fw = 34, fx = 8, fy = -9;
-        g.push('<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="17" rx="5" fill="' + (isRoot ? th.accent : '#b9883c') + '"/>');
-        g.push('<text x="' + (fx + fw / 2) + '" y="' + (fy + 12) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">' + (isRoot ? '中心' : '配偶') + '</text>');
+      // 旗标：中心 / 配偶 / 扩展亲属（统一关系标识）
+      if (isRoot || isSpouse || isExtended) {
+        const flagText = isRoot ? '中心' : isSpouse ? '配偶' : '扩展亲属';
+        const fw = flagText.length * 9.6 + 14, fx = 8, fy = -9;
+        const flagFill = isRoot ? th.accent : isSpouse ? '#b9883c' : '#75877f';
+        g.push('<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="17" rx="5" fill="' + flagFill + '"/>');
+        g.push('<text x="' + (fx + fw / 2) + '" y="' + (fy + 12) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="#ffffff">' + flagText + '</text>');
       }
       g.push('</g>');
       out.push(g.join(''));

@@ -79,18 +79,24 @@
       if (!ps.length || !cs.length) return;
       const pPos = ps.map((p) => pos.get(p));
       const srcY = Math.max.apply(null, pPos.map((p) => p.y + NODE_H));
-      const srcX = ps.length >= 2
-        ? (pPos[0].x + pPos[pPos.length - 1].x) / 2 + NODE_W / 2
-        : pPos[0].x + NODE_W / 2;
+      const pCenters = pPos.map((p) => p.x + NODE_W / 2);
+      const xs = cs.map((c) => pos.get(c)).map((p) => p.x + NODE_W / 2);
       const cPos = cs.map((c) => pos.get(c));
       const childY = Math.min.apply(null, cPos.map((p) => p.y));
       const busY = Math.min(childY - 26, srcY + 30);
-      const xs = cPos.map((p) => p.x + NODE_W / 2);
-      const minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs);
-
-      out.push('<path class="ft-edge ft-edge-tree" d="M' + srcX + ' ' + srcY + ' V' + busY + '"/>');
-      out.push('<circle class="ft-edge-joint" cx="' + srcX + '" cy="' + srcY + '" r="2.8"/>');
-      if (xs.length > 1) {
+      // 同排相邻的两位父母：从夫妻中点引出一条主干；不相邻（如再婚 / 单亲）时各自引出竖线，避免从他人卡片下方穿出
+      const coupleAdjacent = pPos.length === 2 &&
+        Math.abs(pPos[0].y - pPos[1].y) < 1 &&
+        Math.abs(pPos[0].x - pPos[1].x) <= COL + 0.5;
+      const srcPoints = coupleAdjacent ? [(pPos[0].x + pPos[1].x) / 2 + NODE_W / 2] : pCenters;
+      // 主干竖线 → 横向汇总母线（覆盖所有父母与子女）→ 每个子女各一条竖向支线并落到对应节点顶部
+      const minX = Math.min(Math.min.apply(null, srcPoints), Math.min.apply(null, xs));
+      const maxX = Math.max(Math.max.apply(null, srcPoints), Math.max.apply(null, xs));
+      srcPoints.forEach((sx) => {
+        out.push('<path class="ft-edge ft-edge-tree" d="M' + sx + ' ' + srcY + ' V' + busY + '"/>');
+        out.push('<circle class="ft-edge-joint" cx="' + sx + '" cy="' + srcY + '" r="2.8"/>');
+      });
+      if (maxX - minX > 0.5) {
         out.push('<path class="ft-edge ft-edge-tree" d="M' + minX + ' ' + busY + ' H' + maxX + '"/>');
       }
       xs.forEach((cx) => {
@@ -131,6 +137,7 @@
   const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg>';
   const ICON_PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const ICON_CENTER = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
 
   // plain = true 时输出只读卡片（公开脱敏页使用）：不含编辑/删除/添加按钮，不带按钮语义
   function renderCard(info, id, selectedId, rootId, flashId, plain) {
@@ -162,18 +169,19 @@
       : '<span>' + esc(firstChar(person.name)) + '</span>';
     const sexGlyph = (G.key === 'male' || G.key === 'female')
       ? '<span class="ft-sex" aria-hidden="true">' + G.glyph + '</span>' : '';
-    const extLabel = isExtended ? (isInlaw ? '姻亲' : '旁系') : '';
-    const title = (person.name || '未命名') + ' · ' + genderLabel + (isSpouse ? '（配偶）' : '') + (extLabel ? '（扩展亲属·' + extLabel + '）' : '') + ' · ' + cat.label + ' · ' + years;
+    const extLabel = isExtended ? '扩展亲属' : '';
+    const extBranch = isExtended && info.extBranchOf ? (info.extBranchOf.get(id) || '') : '';
+    const title = (person.name || '未命名') + ' · ' + genderLabel + (isSpouse ? '（配偶）' : '') + (extLabel ? '（' + extLabel + '）' : '') + ' · ' + cat.label + ' · ' + years;
     const W = info.geom.NODE_W, H = info.geom.NODE_H;
     const a11y = plain
       ? ' aria-label="' + esc(title) + '"'
       : ' role="button" tabindex="0" aria-label="' + esc(title) + '，点击查看成员资料"';
     const flag = id === rootId
       ? '<span class="ft-root-flag ft-flag ft-flag-root">中心</span>'
-      : (isSpouse ? '<span class="ft-flag ft-flag-spouse">配偶</span>'
-        : (isExtended ? '<span class="ft-flag ft-flag-ext">' + extLabel + '</span>' : ''));
+      : (isExtended ? '<span class="ft-flag ft-flag-ext">' + extLabel + '</span>'
+        : (isSpouse ? '<span class="ft-flag ft-flag-spouse">配偶</span>' : ''));
     return '<div class="' + cls.join(' ') + '" data-person-id="' + esc(id) + '" data-gender="' + esc(G.key) + '"' +
-      (isSpouse ? ' data-spouse="1"' : '') + (isExtended ? ' data-extended="' + esc(extLabel) + '"' : '') + a11y + ' title="' + esc(title) + '"' +
+      (isSpouse ? ' data-spouse="1"' : '') + (isExtended ? ' data-extended="' + esc(extLabel) + '" data-ext-branch="' + esc(extBranch) + '"' : '') + a11y + ' title="' + esc(title) + '"' +
       ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + W + 'px;height:' + H + 'px;--cat:' + pal.color + ';--cat-soft:' + pal.soft + ';--cat-border:' + pal.border + ';--g:' + G.color + ';--g-soft:' + G.soft + ';--g-border:' + G.border + ';--g-deep:' + G.deep + '">' +
       '<span class="ft-card-accent" aria-hidden="true"></span>' +
       '<span class="ft-avatar' + (person.photo ? ' has-photo' : '') + '">' + avatar + sexGlyph + '</span>' +
@@ -185,6 +193,7 @@
         '<span class="ft-cat-chip">' + esc(cat.label) + '</span>' +
       '</span>' +
       (plain ? '' : '<span class="ft-tools">' +
+        (id === rootId ? '' : '<button type="button" class="ft-tool ft-tool-center" data-act="set-tree-root" data-id="' + esc(id) + '" title="设为世系中心" aria-label="将' + esc(person.name || '未命名') + '设为世系中心">' + ICON_CENTER + '</button>') +
         '<button type="button" class="ft-tool" data-act="edit-person" data-id="' + esc(id) + '" title="编辑资料" aria-label="编辑' + esc(person.name || '未命名') + '">' + ICON_EDIT + '</button>' +
         '<button type="button" class="ft-tool ft-tool-danger" data-act="delete-person" data-id="' + esc(id) + '" title="删除成员" aria-label="删除' + esc(person.name || '未命名') + '">' + ICON_TRASH + '</button>' +
         '<button type="button" class="ft-tool ft-tool-add" data-act="quick-add-menu" data-id="' + esc(id) + '" title="添加亲属" aria-label="为' + esc(person.name || '未命名') + '添加亲属">' + ICON_PLUS + '</button>' +
@@ -216,7 +225,7 @@
     if (G.M) idPills.push(idPill(G.M, '男', idc.M, '男性成员：' + idc.M + ' 人（蓝色头像与性别标识）'));
     if (G.F) idPills.push(idPill(G.F, '女', idc.F, '女性成员：' + idc.F + ' 人（玫红头像与性别标识）'));
     if (G.U && idc.U > 0) idPills.push(idPill(G.U, '未详', idc.U, '性别未详：' + idc.U + ' 人（灰色头像）'));
-    if (idc.spouse > 0) idPills.push(idPill(SP, '配偶', idc.spouse, '配偶（姻亲）：' + idc.spouse + ' 人（金色边框与「配偶」旗标）'));
+    if (idc.spouse > 0) idPills.push(idPill(SP, '配偶', idc.spouse, '配偶：' + idc.spouse + ' 人（金色边框与「配偶」旗标）'));
     return '<div class="tree-legend" aria-label="分类与身份图例">' +
       '<div class="lg-group"><span class="lg-group-label">分类</span>' + catPills + '</div>' +
       '<span class="lg-sep" aria-hidden="true"></span>' +
@@ -224,32 +233,42 @@
       '</div>';
   }
 
-  // 扩展亲属（配偶父母、兄弟姐妹等）收起/展开按钮
-  function renderExtToggle(info, attr) {
+  // 扩展亲属分支：每个分支一个独立的显示/隐藏按钮，互不影响；附「全部显示 / 全部隐藏」总按钮
+  function renderExtBranches(info, mode) {
     const st = info && info.extStats;
     if (!st || !st.total) return '';
-    const expanded = !!(info.opts && info.opts.showExtended);
-    const attrStr = attr || 'data-act="toggle-extended"';
-    const breakdown = [];
-    if (st.collateral) breakdown.push('旁系 ' + st.collateral);
-    if (st.inlawParents) breakdown.push('配偶父母 ' + st.inlawParents);
-    if (st.inlawSiblings) breakdown.push('配偶兄弟姐妹 ' + st.inlawSiblings);
-    const tail = breakdown.join(' · ');
-    const title = expanded
-      ? '收起扩展亲属，仅保留主线成员与直系层级（当前显示 ' + st.total + ' 位：' + tail + '）'
-      : '展开显示全部扩展亲属，完整查看配偶父母、兄弟姐妹等成员卡片与关系（共 ' + st.total + ' 位：' + tail + '）';
-    return '<button type="button" class="ext-toggle' + (expanded ? ' is-open' : '') + '" ' + attrStr +
-      ' aria-pressed="' + (expanded ? 'true' : 'false') + '" title="' + esc(title) + '">' +
-      '<svg class="ext-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (expanded ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg>' +
-      '<span class="ext-toggle-text">' + (expanded ? '扩展亲属已展开' : '扩展亲属已收起') + '</span>' +
-      '<em>' + st.total + '</em>' +
-      '<small>' + esc(tail) + '</small>' +
-      '<b>' + (expanded ? '点击收起' : '展开显示') + '</b>' +
-      '</button>';
+    const branches = st.branches || [];
+    const anyOpen = branches.some((b) => b.visible);
+    const allOpen = branches.length > 0 && branches.every((b) => b.visible);
+    const isPub = mode === 'pub';
+    const branchAttr = isPub ? 'data-pub-branch' : 'data-act="toggle-ext-branch"';
+    const masterAttr = isPub ? 'data-pub-ext="toggle"' : 'data-act="toggle-extended"';
+    const pills = branches.map((b) => {
+      const open = !!b.visible;
+      const title = open
+        ? '隐藏扩展亲属分支「' + b.label + '」（' + b.count + ' 位），不影响其他分支'
+        : '显示扩展亲属分支「' + b.label + '」（' + b.count + ' 位），不影响其他分支';
+      return '<button type="button" class="ext-branch' + (open ? ' is-open' : '') + '" ' + branchAttr +
+        ' data-branch="' + esc(b.id) + '" aria-pressed="' + (open ? 'true' : 'false') + '" title="' + esc(title) + '">' +
+        '<span class="ext-branch-dot" aria-hidden="true"></span>' +
+        '<span class="ext-branch-label">' + esc(b.label) + '</span>' +
+        '<em>' + b.count + '</em>' +
+        '<span class="ext-branch-state">' + (open ? '隐藏' : '显示') + '</span>' +
+        '</button>';
+    }).join('');
+    const master = '<button type="button" class="ext-master' + (anyOpen ? ' is-open' : '') + '" ' + masterAttr +
+      ' aria-pressed="' + (allOpen ? 'true' : 'false') + '" title="' + (anyOpen ? '隐藏全部扩展亲属分支' : '显示全部扩展亲属分支') + '">' +
+      '<span>' + (anyOpen ? '全部隐藏' : '全部显示') + '</span><em>' + st.total + '</em></button>';
+    return '<div class="ext-branches" role="group" aria-label="扩展亲属分支显示与隐藏">' +
+      '<span class="ext-branches-title">扩展亲属分支</span>' +
+      pills + master +
+      '</div>';
   }
+  // 兼容旧调用名
+  function renderExtToggle(info, mode) { return renderExtBranches(info, mode === 'pub' ? 'pub' : ''); }
 
   global.FamilyRender = {
-    esc, renderEdges, renderCards, renderCard, renderBands, renderGenerationLabels, renderLegend, renderExtToggle,
+    esc, renderEdges, renderCards, renderCard, renderBands, renderGenerationLabels, renderLegend, renderExtToggle, renderExtBranches,
     catFor, lifespan, genderText, firstChar, truncate
   };
 })(window);

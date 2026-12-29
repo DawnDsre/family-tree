@@ -4,7 +4,7 @@
   // 世系图分类与布局：分类键 → 固定配色，保证「同分类同色」，图例由当前可见分类实时生成。
   const DIMENSIONS = [
     { id: 'generation', label: '世代辈分', desc: '按与中心成员的代数划分' },
-    { id: 'role', label: '亲属角色', desc: '按直系、旁系与姻亲关系划分' },
+    { id: 'role', label: '亲属角色', desc: '按直系、配偶与扩展亲属划分' },
     { id: 'gender', label: '性别', desc: '按男、女、未详分色；配偶另以金色旗标与金边标识' },
     { id: 'rank', label: '子女排行', desc: '按子女排行标识划分' },
     { id: 'tags', label: '成员标签', desc: '按成员自定义标签划分' }
@@ -236,6 +236,8 @@
     const inlawIds = new Set();
     const inlawParents = new Set();
     const inlawSiblings = new Set();
+    const inlawAnchor = new Map();
+    const inlawKind = new Map();
     if (o.showSpouses) {
       Array.from(spouseIds).forEach((sid) => {
         if (!levels.has(sid)) return;
@@ -248,6 +250,8 @@
             levels.set(pid, slv - 1);
             inlawIds.add(pid);
             inlawParents.add(pid);
+            inlawAnchor.set(pid, sid);
+            inlawKind.set(pid, 'parents');
           }
         });
         pars.forEach((pid) => {
@@ -256,12 +260,24 @@
             levels.set(sib, slv);
             inlawIds.add(sib);
             inlawSiblings.add(sib);
+            inlawAnchor.set(sib, sid);
+            inlawKind.set(sib, 'siblings');
           });
         });
       });
     }
 
     // 主线成员 = 直系血亲 + 直系成员的配偶；其余可见成员（旁系、旁系后代、姻亲扩展）统一归为扩展亲属
+    // 配偶可能经「父母」方向被遍历到（如中心成员之配偶、子女之配偶），统一校正为配偶身份
+    if (o.showSpouses) {
+      levels.forEach((lv, id) => {
+        if (lineage.has(id) || spouseIds.has(id)) return;
+        if (K.spouses(index, id).some((p) => lineage.has(p) && levels.has(p))) {
+          spouseIds.add(id);
+          bloodIds.delete(id);
+        }
+      });
+    }
     const mainIds = new Set(lineage);
     if (o.showSpouses) {
       Array.from(spouseIds).forEach((sid) => {
@@ -272,6 +288,108 @@
     }
     const extendedIds = new Set();
     levels.forEach((_, id) => { if (!mainIds.has(id)) extendedIds.add(id); });
+
+    // ---- 扩展亲属分支：每个分支可单独显示/隐藏，互不影响 ----
+    // 1) 旁支分支：以「某位主线成员的兄弟姐妹」为单位（含其配偶与后代）；
+    // 2) 姻亲分支：以「某位配偶的父母 / 兄弟姐妹」为单位。
+    const pname = (id) => String((index.persons.get(id) || {}).name || '未命名');
+    const extBranchOf = new Map();
+    const branchMap = new Map();
+    const branchOrder = [];
+    function ensureBranch(id, label, kind) {
+      if (!branchMap.has(id)) {
+        branchMap.set(id, { id, label, kind, nodes: [], minLv: 999, maxLv: -999 });
+        branchOrder.push(id);
+      }
+      return branchMap.get(id);
+    }
+    function assignBranch(pid, bid, label, kind) {
+      let b = branchMap.get(bid);
+      if (!b) b = ensureBranch(bid, label, kind);
+      if (extBranchOf.has(pid)) return b;
+      extBranchOf.set(pid, bid);
+      b.nodes.push(pid);
+      const lv = levels.get(pid);
+      if (lv != null) { b.minLv = Math.min(b.minLv, lv); b.maxLv = Math.max(b.maxLv, lv); }
+      return b;
+    }
+    // 姻亲先归类
+    extendedIds.forEach((id) => {
+      const anchor = inlawAnchor.get(id);
+      if (!anchor) return;
+      const kind = inlawKind.get(id) === 'parents' ? 'parents' : 'siblings';
+      const bid = 'inlaw:' + anchor + ':' + (kind === 'parents' ? 'p' : 's');
+      assignBranch(id, bid, pname(anchor) + (kind === 'parents' ? '的父母' : '的兄弟姐妹'), 'inlaw');
+    });
+    // 旁支：向上追溯到最近的直系（主线）祖先，归入该祖先某一主线子女的兄弟姐妹分支
+    function collateralAnchor(pid) {
+      let cur = pid;
+      const seen = new Set([cur]);
+      for (let guard = 0; guard < 24; guard++) {
+        const ps = K.parents(index, cur);
+        if (!ps.length) return null;
+        const mainP = ps.find((p) => lineage.has(p));
+        if (mainP) {
+          const unit = familyList.find((u) => u.children.indexOf(cur) >= 0 && u.parents.indexOf(mainP) >= 0) ||
+            familyList.find((u) => u.children.indexOf(cur) >= 0);
+          let mainChild = unit ? unit.children.find((c) => lineage.has(c) && c !== cur) : null;
+          // 同父异母 / 再婚等情形：本家庭组内没有主线子女时，改从该主线父母的其他家庭组寻找主线子女
+          if (!mainChild) {
+            mainChild = familyList
+              .filter((u) => u.parents.indexOf(mainP) >= 0)
+              .map((u) => u.children.find((c) => lineage.has(c) && c !== cur))
+              .find(Boolean) || null;
+          }
+          if (mainChild) return { id: 'col:' + mainChild, label: pname(mainChild) + '的兄弟姐妹', kind: 'collateral' };
+          return { id: 'col:up:' + mainP, label: pname(mainP) + '的扩展晚辈', kind: 'collateral' };
+        }
+        const next = ps.find((p) => extendedIds.has(p) || mainIds.has(p) || levels.has(p));
+        if (!next || seen.has(next)) return null;
+        seen.add(next); cur = next;
+      }
+      return null;
+    }
+    extendedIds.forEach((id) => {
+      if (extBranchOf.has(id)) return;
+      const hit = collateralAnchor(id);
+      if (hit) assignBranch(id, hit.id, hit.label, hit.kind);
+    });
+    // 扩展成员的配偶 / 后代 / 继亲父母若未单独定位，继承其配偶、父母或子女的已有分支
+    let inheritChanged = true;
+    while (inheritChanged) {
+      inheritChanged = false;
+      extendedIds.forEach((id) => {
+        if (extBranchOf.has(id)) return;
+        const partners = K.spouses(index, id).filter((p) => extBranchOf.has(p));
+        const pars = K.parents(index, id).filter((p) => extBranchOf.has(p));
+        const kids = K.children(index, id).filter((c) => extBranchOf.has(c));
+        const srcId = partners[0] || pars[0] || kids[0];
+        if (!srcId) return;
+        const bid = extBranchOf.get(srcId);
+        const b = branchMap.get(bid);
+        assignBranch(id, bid, b.label, b.kind);
+        inheritChanged = true;
+      });
+    }
+    extendedIds.forEach((id) => {
+      if (extBranchOf.has(id)) return;
+      assignBranch(id, 'other', '其他扩展亲属', 'other');
+    });
+    const branchList = Array.from(branchMap.values()).sort((a, b) => {
+      const weight = (x) => x.kind === 'collateral' ? 0 : x.kind === 'inlaw' ? 1 : 2;
+      if (weight(a) !== weight(b)) return weight(a) - weight(b);
+      if (a.minLv !== b.minLv) return b.minLv - a.minLv; // 同辈分支在前，父辈分支在后
+      return a.label.localeCompare(b.label, 'zh-CN');
+    });
+    const allBranchIds = branchList.map((b) => b.id);
+    // 打开分支：showExtended 为总开关；extOpen 指定具体打开的分支（未提供时兼容旧参数：全部展开）
+    let openSet;
+    if (!o.showExtended) openSet = new Set();
+    else if (Array.isArray(o.extOpen)) openSet = new Set(o.extOpen);
+    else if (o.extOpen && typeof o.extOpen[Symbol.iterator] === 'function') openSet = new Set(Array.from(o.extOpen));
+    else openSet = new Set(allBranchIds);
+    openSet = new Set(allBranchIds.filter((id) => openSet.has(id)));
+
     let extCollateral = 0, extInlawParents = 0, extInlawSiblings = 0;
     extendedIds.forEach((id) => {
       if (inlawParents.has(id)) extInlawParents++;
@@ -280,15 +398,23 @@
     });
     const extStats = {
       total: extendedIds.size,
+      visible: 0,
+      hidden: 0,
       collateral: extCollateral,
       inlawParents: extInlawParents,
       inlawSiblings: extInlawSiblings,
-      hidden: !o.showExtended
+      branches: branchList.map((b) => ({
+        id: b.id, label: b.label, kind: b.kind, count: b.nodes.length, visible: openSet.has(b.id)
+      }))
     };
+    extStats.visible = extStats.branches.reduce((n, b) => n + (b.visible ? b.count : 0), 0);
+    extStats.hidden = extStats.total - extStats.visible;
 
-    // 默认收起扩展亲属：仅保留主线参与布局、图例统计与连线，避免干扰主线和层级辨识
-    if (!o.showExtended) {
+    // 默认收起扩展亲属：仅保留主线参与布局、图例统计与连线；展开时只显示已打开的分支
+    if (!o.showExtended || extStats.visible < extStats.total) {
       extendedIds.forEach((id) => {
+        const bid = extBranchOf.get(id);
+        if (bid && openSet.has(bid)) return;
         levels.delete(id);
         spouseIds.delete(id);
         bloodIds.delete(id);
@@ -323,7 +449,25 @@
     };
     const byBirth = (a, b) => (birthOf(a) - birthOf(b)) || nameOf(a).localeCompare(nameOf(b), 'zh-CN');
 
-    // 将同层配偶聚合为块，避免配偶连线穿过其他节点。
+    // 将同层配偶及共同父母聚合为块，避免夫妻 / 共同父母连线穿过其他节点。
+    const coLinks = new Map();
+    function linkPair(a, b) {
+      if (!a || !b || a === b) return;
+      if (!coLinks.has(a)) coLinks.set(a, []);
+      if (!coLinks.has(b)) coLinks.set(b, []);
+      coLinks.get(a).push(b);
+      coLinks.get(b).push(a);
+    }
+    K.spouses && Array.from(index.persons.keys ? index.persons.keys() : []).forEach((id) => {
+      K.spouses(index, id).forEach((s) => { if (id < s) linkPair(id, s); });
+    });
+    familyList.forEach((u) => {
+      if (u.parents && u.parents.length >= 2) {
+        for (let i = 0; i < u.parents.length; i++) {
+          for (let j = i + 1; j < u.parents.length; j++) linkPair(u.parents[i], u.parents[j]);
+        }
+      }
+    });
     function makeBlocks(ids) {
       const set = new Set(ids);
       const seen = new Set();
@@ -335,7 +479,8 @@
         const q = [id];
         while (q.length) {
           const cur = q.shift();
-          K.spouses(index, cur).forEach((s) => {
+          const linked = (coLinks.get(cur) || []).concat(K.spouses(index, cur));
+          linked.forEach((s) => {
             if (set.has(s) && !seen.has(s)) { seen.add(s); comp.push(s); q.push(s); }
           });
         }
@@ -420,7 +565,7 @@
       opts: o, index, levels, byLevel: orderOf, sortedLevels, pos, pathOf, rootId,
       stateRelations: state.relations || [],
       spouseIds, bloodUp, bloodDown, cats, legend, identity, W, H, units, familyEdges,
-      mainIds, extendedIds, inlawIds, extStats,
+      mainIds, extendedIds, inlawIds, extStats, extBranchOf,
       geom: { COL, ROW, NODE_W, NODE_H, PAD_Y, GUTTER_L, AXIS }
     };
   }

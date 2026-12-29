@@ -9,7 +9,7 @@
   const S = global.FamilyTreeStyle;
   const esc = R.esc;
 
-  const opts = { up: 3, down: 3, showSpouses: true, showExtended: false, classifyBy: 'generation' };
+  const opts = { up: 3, down: 3, showSpouses: true, showExtended: false, extOpen: [], classifyBy: 'generation' };
   const PREVIEW_KEY = 'ft.publish.preview';
   const ICON_FIT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
 
@@ -127,6 +127,11 @@
     info = S.computeTree({ persons: state.persons, relations: state.relations, sources: [] }, rootId, opts);
     if (!info) { showEmpty(); return; }
     const dim = S.DIMENSIONS.find(function (d) { return d.id === opts.classifyBy; }) || S.DIMENSIONS[0];
+    const branchNow = new Set(((info.extStats && info.extStats.branches) || []).map(function (b) { return b.id; }));
+    opts.extOpen = (opts.extOpen || []).filter(function (bid, i, arr) { return branchNow.has(bid) && arr.indexOf(bid) === i; });
+    opts.showExtended = opts.extOpen.length > 0;
+    const eBranches = (info.extStats && info.extStats.branches) || [];
+    const openCount = eBranches.filter(function (b) { return b.visible; }).length;
 
     showContent(
       '<div class="tree-view pub-tree">' +
@@ -137,7 +142,7 @@
             '<label class="inline-field"><span>下延</span><select id="pub-down" aria-label="下延代数">' + numOptions(opts.down) + '</select></label>' +
             '<label class="inline-field"><span>分类</span><select id="pub-classify" aria-label="分类依据">' + dimOptions(opts.classifyBy) + '</select></label>' +
             '<label class="inline-check"><input type="checkbox" id="pub-spouses"' + (opts.showSpouses ? ' checked' : '') + '><span>含配偶</span></label>' +
-            '<label class="inline-check ext-check"><input type="checkbox" id="pub-extended"' + (opts.showExtended ? ' checked' : '') + '><span>扩展亲属</span></label>' +
+            '<label class="inline-check ext-check"><input type="checkbox" id="pub-extended"' + (openCount > 0 ? ' checked' : '') + '><span>扩展亲属</span></label>' +
           '</div>' +
           '<div class="tree-bar-group tree-bar-right">' +
             '<span class="stats-pills" aria-label="族谱统计">' +
@@ -148,8 +153,8 @@
         '</div>' +
         '<div class="tree-subbar">' +
           R.renderLegend(info) +
-          R.renderExtToggle(info, 'data-pub-ext="toggle"') +
-          '<span class="tree-subhint">只读视图 · 依据：' + esc(dim.label) + ' · 拖动空白平移，滚轮缩放，双击适应屏幕</span>' +
+          R.renderExtBranches(info, 'pub') +
+          '<span class="tree-subhint">只读视图 · 依据：' + esc(dim.label) + ' · 点击成员可设为中心 · 拖动平移，滚轮缩放，双击适应屏幕</span>' +
         '</div>' +
         '<div class="tree-content">' +
           '<div class="ft-viewport" id="pub-viewport" tabindex="0" aria-label="脱敏世系图（只读）">' +
@@ -184,13 +189,32 @@
         });
       }
     }
+    const extChk = $('pub-extended');
+    if (extChk) extChk.indeterminate = openCount > 0 && openCount < eBranches.length;
     bindControls();
+  }
+
+  function branchIds() {
+    return ((info && info.extStats && info.extStats.branches) || []).map(function (b) { return b.id; });
+  }
+  function applyBranches(ids) {
+    const valid = new Set(branchIds());
+    opts.extOpen = (ids || []).filter(function (bid, i, arr) { return valid.has(bid) && arr.indexOf(bid) === i; });
+    opts.showExtended = opts.extOpen.length > 0;
+    render();
+  }
+  function setPubRoot(id) {
+    if (!id || id === rootId) return;
+    rootId = id;
+    opts.extOpen = [];
+    opts.showExtended = false;
+    render();
   }
 
   function bindControls() {
     const rootSel = $('pub-root');
     if (rootSel) {
-      rootSel.addEventListener('change', function () { rootId = rootSel.value; render(); });
+      rootSel.addEventListener('change', function () { setPubRoot(rootSel.value); });
     }
     const up = $('pub-up');
     if (up) up.addEventListener('change', function () { opts.up = Number(up.value); render(); });
@@ -201,26 +225,45 @@
     const sp = $('pub-spouses');
     if (sp) sp.addEventListener('change', function () { opts.showSpouses = sp.checked; render(); });
     const ext = $('pub-extended');
-    if (ext) ext.addEventListener('change', function () { opts.showExtended = ext.checked; render(); });
+    if (ext) ext.addEventListener('change', function () {
+      if (ext.checked) applyBranches(branchIds()); else applyBranches([]);
+    });
     const subbar = global.document.querySelector('.pub-tree .tree-subbar');
     if (subbar) {
       subbar.addEventListener('click', function (ev) {
+        const br = ev.target.closest('[data-pub-branch]');
+        if (br) {
+          ev.preventDefault();
+          const bid = br.dataset.branch;
+          const open = (opts.extOpen || []).slice();
+          const idx = open.indexOf(bid);
+          if (idx >= 0) open.splice(idx, 1); else open.push(bid);
+          applyBranches(open);
+          return;
+        }
         if (!ev.target.closest('[data-pub-ext]')) return;
         ev.preventDefault();
-        opts.showExtended = !opts.showExtended;
-        render();
+        const anyOpen = opts.extOpen && opts.extOpen.length > 0;
+        applyBranches(anyOpen ? [] : branchIds());
       });
     }
-    const zoom = $('pub-viewport');
-    if (zoom) {
-      zoom.addEventListener('click', function (ev) {
+    const vp = $('pub-viewport');
+    if (vp) {
+      vp.addEventListener('click', function (ev) {
         const btn = ev.target.closest('[data-pub-zoom]');
-        if (!btn || !global.FamilyTreeCanvas) return;
-        ev.preventDefault();
-        const z = btn.dataset.pubZoom;
-        if (z === 'in') global.FamilyTreeCanvas.zoomBy(1.18);
-        else if (z === 'out') global.FamilyTreeCanvas.zoomBy(1 / 1.18);
-        else global.FamilyTreeCanvas.fit();
+        if (btn) {
+          ev.preventDefault();
+          const z = btn.dataset.pubZoom;
+          if (!global.FamilyTreeCanvas) return;
+          if (z === 'in') global.FamilyTreeCanvas.zoomBy(1.18);
+          else if (z === 'out') global.FamilyTreeCanvas.zoomBy(1 / 1.18);
+          else global.FamilyTreeCanvas.fit();
+          return;
+        }
+        const card = ev.target.closest('.ft-card');
+        if (card && card.dataset.personId && !ev.target.closest('button')) {
+          setPubRoot(card.dataset.personId);
+        }
       });
     }
   }
