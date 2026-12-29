@@ -1,0 +1,14 @@
+{
+  "name": "家谱 · 本地离线族谱",
+  "short_name": "家谱",
+  "description": "本地离线家族族谱管理，成员与亲属关系录入、存储、展示与查询，数据不出本机。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f6",
+  "theme_color": "#1b6b6b",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

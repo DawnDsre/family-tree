@@ -1,0 +1,303 @@
+{
+  "format": "family-tree-published",
+  "version": 1,
+  "publishedAt": "2026-12-29T01:02:37.146Z",
+  "title": "家族世系（示例）",
+  "generator": "家谱 · 本地离线族谱",
+  "rootId": "demo-01",
+  "stateHash": "69ae8042",
+  "desensitize": {
+    "names": true,
+    "dates": true,
+    "places": true,
+    "notes": true,
+    "ranks": true,
+    "photos": true
+  },
+  "report": {
+    "fieldsChanged": [
+      "姓名",
+      "出生年份",
+      "逝世年份",
+      "地点",
+      "生平与备注",
+      "照片",
+      "子女排行标识"
+    ],
+    "personCount": 11,
+    "relationCount": 15
+  },
+  "data": {
+    "format": "family-tree-local-desensitized",
+    "version": 1,
+    "note": "公开只读脱敏副本：姓名以编号替代，年份归整至十年，不含照片、生平、备注、地点与排行。",
+    "persons": [
+      {
+        "id": "demo-01",
+        "name": "成员001",
+        "gender": "M",
+        "birthYear": 1940,
+        "deathYear": 2010,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-02",
+        "name": "成员002",
+        "gender": "F",
+        "birthYear": 1950,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-03",
+        "name": "成员003",
+        "gender": "M",
+        "birthYear": 1970,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-04",
+        "name": "成员004",
+        "gender": "M",
+        "birthYear": 1970,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-05",
+        "name": "成员005",
+        "gender": "F",
+        "birthYear": 1970,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-06",
+        "name": "成员006",
+        "gender": "F",
+        "birthYear": 1970,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-07",
+        "name": "成员007",
+        "gender": "M",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-08",
+        "name": "成员008",
+        "gender": "F",
+        "birthYear": 2000,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-09",
+        "name": "成员009",
+        "gender": "M",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-10",
+        "name": "成员010",
+        "gender": "F",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      },
+      {
+        "id": "demo-11",
+        "name": "成员011",
+        "gender": "F",
+        "birthYear": 1990,
+        "deathYear": null,
+        "birthDecade": "已归整至年代",
+        "birthRank": "",
+        "courtesyName": "",
+        "photo": "",
+        "note": "",
+        "bio": ""
+      }
+    ],
+    "relations": [
+      {
+        "id": "rel-01",
+        "type": "UNION",
+        "from": "demo-01",
+        "to": "demo-02",
+        "subtype": "married",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-02",
+        "type": "PARENT_CHILD",
+        "from": "demo-01",
+        "to": "demo-03",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-03",
+        "type": "PARENT_CHILD",
+        "from": "demo-01",
+        "to": "demo-04",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-04",
+        "type": "PARENT_CHILD",
+        "from": "demo-01",
+        "to": "demo-05",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-05",
+        "type": "PARENT_CHILD",
+        "from": "demo-02",
+        "to": "demo-03",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-06",
+        "type": "PARENT_CHILD",
+        "from": "demo-02",
+        "to": "demo-04",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-07",
+        "type": "PARENT_CHILD",
+        "from": "demo-02",
+        "to": "demo-05",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-08",
+        "type": "UNION",
+        "from": "demo-03",
+        "to": "demo-06",
+        "subtype": "married",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-09",
+        "type": "PARENT_CHILD",
+        "from": "demo-03",
+        "to": "demo-07",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-10",
+        "type": "PARENT_CHILD",
+        "from": "demo-03",
+        "to": "demo-08",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-11",
+        "type": "PARENT_CHILD",
+        "from": "demo-06",
+        "to": "demo-07",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-12",
+        "type": "PARENT_CHILD",
+        "from": "demo-06",
+        "to": "demo-08",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-13",
+        "type": "PARENT_CHILD",
+        "from": "demo-04",
+        "to": "demo-09",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-14",
+        "type": "PARENT_CHILD",
+        "from": "demo-05",
+        "to": "demo-10",
+        "subtype": "biological",
+        "confidence": "certain"
+      },
+      {
+        "id": "rel-15",
+        "type": "UNION",
+        "from": "demo-07",
+        "to": "demo-11",
+        "subtype": "married",
+        "confidence": "certain"
+      }
+    ],
+    "sources": []
+  }
+}

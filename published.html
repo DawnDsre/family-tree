@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#143a31">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<title>家谱 · 只读脱敏世系图</title>
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body class="pub-body">
+<div class="pub-shell">
+  <header class="pub-top">
+    <div class="pub-brand">
+      <span class="brand-mark-sm" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="16" cy="6" r="3"/><circle cx="7" cy="26" r="3"/><circle cx="25" cy="26" r="3"/>
+          <path d="M16 9v6M7 23v-3.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V23"/>
+        </svg>
+      </span>
+      <div class="pub-brand-text">
+        <h1 id="pub-title">家谱</h1>
+        <p id="pub-sub">只读脱敏世系图</p>
+      </div>
+    </div>
+    <div class="pub-badges" id="pub-badges"></div>
+  </header>
+
+  <main class="pub-main" id="pub-main">
+    <div class="pub-state" id="pub-state">
+      <div class="pub-state-card">
+        <span class="pub-state-spin" aria-hidden="true"></span>
+        <p>正在载入已发布的脱敏家谱…</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pub-foot">
+    <span class="pub-foot-note">本页为公开只读视图：姓名以编号替代，年份归整至十年，不含照片、生平、备注、地点与精确日期。</span>
+    <span class="pub-foot-stamp" id="pub-stamp"></span>
+  </footer>
+</div>
+
+<script src="./js/db.js"></script>
+<script src="./js/birth-date.js"></script>
+<script src="./js/birth-rank.js"></script>
+<script src="./js/kinship.js"></script>
+<script src="./js/family-units.js"></script>
+<script src="./js/tree-style.js"></script>
+<script src="./js/render.js"></script>
+<script src="./js/tree-canvas.js"></script>
+<script src="./js/published.js"></script>
+</body>
+</html>
