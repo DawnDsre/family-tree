@@ -1,4 +1,4 @@
-const CACHE = 'family-tree-local-v12';
+const CACHE = 'family-tree-local-v13';
 const PREFIX = 'family-tree-local-';
 const ASSETS = [
   './',
@@ -19,6 +19,7 @@ const ASSETS = [
   './js/tree-canvas.js',
   './js/tree-export.js',
   './js/editors.js',
+  './js/secure.js',
   './js/publish.js',
   './js/app.js',
   './js/mindmap.js',

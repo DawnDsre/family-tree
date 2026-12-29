@@ -10,12 +10,6 @@
   const S = global.FamilyTreeStyle;
   const esc = R.esc;
 
-  // 托管在 GitHub Pages 时，站点根入口直接进入只读脱敏页；在地址后加 #edit 可打开编辑端
-  if (/(^|\.)github\.io$/i.test(location.hostname) && !/[#?&]edit\b/.test(location.hash + location.search)) {
-    location.replace('./published.html' + (location.search || ''));
-    return;
-  }
-
   let state = { persons: [], relations: [], sources: [], settings: {} };
   let currentView = 'tree';
   let rootId = null;
@@ -178,6 +172,7 @@
         if (selectedId === o.deletedId) selectedId = null;
         if (rootId === o.deletedId) rootId = null;
       }
+      if (o.rootId && ids.has(o.rootId)) rootId = o.rootId;
       if (!rootId || !ids.has(rootId)) rootId = defaultRoot(state);
       if (o.selectId && ids.has(o.selectId)) selectedId = o.selectId;
       else if (firstLoad) selectedId = rootId;
@@ -775,7 +770,7 @@
         '</div>' +
 
         '<div class="panel panel-privacy">' +
-          '<div class="panel-head"><div><h2 class="panel-title">隐私与本地数据管理</h2><p class="panel-sub">内容安全策略仅在你主动点击「保存并发布」时允许访问 api.github.com，未引用 CDN、字体、统计或第三方脚本。数据仅存于当前浏览器的 IndexedDB（库名 family-tree-local），发布用的仓库配置与令牌存于本机 localStorage。清除浏览器站点数据会删除本地族谱与发布设置，请定期导出备份。</p></div></div>' +
+          '<div class="panel-head"><div><h2 class="panel-title">隐私与本地数据管理</h2><p class="panel-sub">内容安全策略仅在你主动点击「保存并发布」时允许访问 api.github.com，未引用 CDN、字体、统计或第三方脚本。数据存于当前浏览器的 IndexedDB（库名 family-tree-local）；发布用的仓库配置、令牌与访问密码存于本机 localStorage。在线固定链接上的真实家谱始终以 AES-GCM 密文保存在仓库，未登录无法查看。清除浏览器站点数据会删除本地族谱与发布设置，请定期导出备份。</p></div></div>' +
           '<div class="panel-actions">' +
             '<button type="button" class="btn btn-danger-soft" data-act="clear-all">' + ico('trash') + '清空本地数据</button>' +
             '<button type="button" class="btn" data-act="restore-sample">恢复脱敏样例</button>' +
@@ -916,6 +911,9 @@
       return;
     }
     switch (act) {
+      case 'online-logout':
+        if (global.FamilyOnline) global.FamilyOnline.logout();
+        break;
       case 'add-person': closeModal(); global.FamilyEditors.openPersonForm(); break;
       case 'edit-person': closeModal(); global.FamilyEditors.openPersonForm(id); break;
       case 'delete-person': global.FamilyEditors.openDeletePerson(id); break;
@@ -1214,6 +1212,29 @@
         .then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); })
         .catch(() => {});
     }
+
+    // 在线托管模式：先显示登录门，验证账号密码并解密 data/secure.json 后才加载真实数据
+    if (global.FamilyOnline && global.FamilyOnline.isOnlineMode()) {
+      global.FamilyOnline.boot({
+        onUnlocked: async (payload) => {
+          const st = (payload && payload.state) || {};
+          await DB.replaceAll({
+            persons: st.persons || [],
+            relations: st.relations || [],
+            sources: st.sources || [],
+            settings: st.settings || {}
+          });
+          firstLoad = true;
+          await refresh({ rootId: (payload && payload.rootId) || null, resetFit: true });
+          if (global.FamilyPublish && global.FamilyPublish.recordSynced) {
+            try { global.FamilyPublish.recordSynced(state, payload || {}); } catch (e) { /* ignore */ }
+          }
+          if (global.FamilyPublishUI && global.FamilyPublishUI.syncChrome) global.FamilyPublishUI.syncChrome();
+        }
+      });
+      return;
+    }
+
     DB.seedIfEmpty(false).then(() => refresh({}));
   }
 
