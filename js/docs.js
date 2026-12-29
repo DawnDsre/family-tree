@@ -163,17 +163,30 @@
     const id = 'online-published';
     await reloadList();
     const existing = await DB.getDoc(id);
+    // 重命名持久化：publishedTitle 记录上次与远端同步的标题。
+    // 若本地文档名已被用户重命名（name 与 publishedTitle 不同），刷新后重新登录解锁时保留本地名称，
+    // 不被远端旧标题覆盖；本地未重命名时才跟随远端标题（远端发布新标题后可同步过来）。
+    const prevName = existing ? sanitizeName(existing.name || '') : '';
+    const prevRemote = existing ? sanitizeName(existing.publishedTitle || '') : '';
+    const keepLocalName = !!(prevName && prevRemote && prevName !== prevRemote);
+    const finalName = keepLocalName ? prevName : title;
     const rec = Object.assign({}, existing || { id: id, createdAt: now() }, {
       id: id,
-      name: title,
+      name: finalName,
+      publishedTitle: title,
       updatedAt: now(),
       rootId: (payload && payload.rootId) || '',
       persons: st.persons || [],
       relations: st.relations || [],
       sources: st.sources || [],
-      settings: Object.assign({ seeded: true, gateConfirmed: false }, st.settings || {}, { treeTitle: title })
+      settings: Object.assign({ seeded: true, gateConfirmed: false }, st.settings || {}, { treeTitle: finalName })
     });
     await DB.putDoc(rec);
+    // 工作区 meta.settings 同步为最终名称：刷新后的标题、导出与发布标题均以本地已保存名称为准
+    try {
+      const ws = await DB.getMeta('settings');
+      if (ws && typeof ws === 'object') await DB.setSetting('settings', Object.assign({}, ws, { treeTitle: finalName }));
+    } catch (e) { /* ignore */ }
     await reloadList();
     activeId = id;
     writeActive(id);

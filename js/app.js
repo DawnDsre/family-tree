@@ -1377,6 +1377,8 @@
         },
         onRenamed: (doc) => {
           state.settings = Object.assign({}, state.settings, { treeTitle: doc.name });
+          // 同步写入工作区设置（meta.settings），保证「保存（本机）」刷新后标题仍为新名称
+          try { if (global.FamilyDB && global.FamilyDB.setSetting) global.FamilyDB.setSetting('settings', state.settings).catch(() => {}); } catch (e) { /* ignore */ }
           updateChrome();
           if (currentView === 'documents') renderDocuments(); else render();
         },
