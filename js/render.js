@@ -143,6 +143,8 @@
     const pal = cat.palette;
     const G = S.genderOf ? S.genderOf(person) : { key: 'unknown', label: '未详', glyph: '', color: '#6b7872', soft: '#eef1ee', border: '#d3dad5', deep: '#58645e' };
     const isSpouse = !!(info.spouseIds && info.spouseIds.has(id) && id !== rootId);
+    const isExtended = !!(info.mainIds && !info.mainIds.has(id));
+    const isInlaw = !!(info.inlawIds && info.inlawIds.has(id));
     const rank = BR ? BR.of(person) : '';
     const years = lifespan(person);
     const genderLabel = G.label;
@@ -151,6 +153,8 @@
     if (plain) cls.push('is-plain');
     if (id === rootId) cls.push('is-root');
     if (isSpouse) cls.push('is-spouse');
+    if (isExtended) cls.push('is-extended');
+    if (isInlaw) cls.push('is-inlaw');
     if (id === selectedId) cls.push('is-selected');
     if (flashId && id === flashId) cls.push('is-flash');
     const avatar = person.photo
@@ -158,16 +162,18 @@
       : '<span>' + esc(firstChar(person.name)) + '</span>';
     const sexGlyph = (G.key === 'male' || G.key === 'female')
       ? '<span class="ft-sex" aria-hidden="true">' + G.glyph + '</span>' : '';
-    const title = (person.name || '未命名') + ' · ' + genderLabel + (isSpouse ? '（配偶）' : '') + ' · ' + cat.label + ' · ' + years;
+    const extLabel = isExtended ? (isInlaw ? '姻亲' : '旁系') : '';
+    const title = (person.name || '未命名') + ' · ' + genderLabel + (isSpouse ? '（配偶）' : '') + (extLabel ? '（扩展亲属·' + extLabel + '）' : '') + ' · ' + cat.label + ' · ' + years;
     const W = info.geom.NODE_W, H = info.geom.NODE_H;
     const a11y = plain
       ? ' aria-label="' + esc(title) + '"'
       : ' role="button" tabindex="0" aria-label="' + esc(title) + '，点击查看成员资料"';
     const flag = id === rootId
       ? '<span class="ft-root-flag ft-flag ft-flag-root">中心</span>'
-      : (isSpouse ? '<span class="ft-flag ft-flag-spouse">配偶</span>' : '');
+      : (isSpouse ? '<span class="ft-flag ft-flag-spouse">配偶</span>'
+        : (isExtended ? '<span class="ft-flag ft-flag-ext">' + extLabel + '</span>' : ''));
     return '<div class="' + cls.join(' ') + '" data-person-id="' + esc(id) + '" data-gender="' + esc(G.key) + '"' +
-      (isSpouse ? ' data-spouse="1"' : '') + a11y + ' title="' + esc(title) + '"' +
+      (isSpouse ? ' data-spouse="1"' : '') + (isExtended ? ' data-extended="' + esc(extLabel) + '"' : '') + a11y + ' title="' + esc(title) + '"' +
       ' style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + W + 'px;height:' + H + 'px;--cat:' + pal.color + ';--cat-soft:' + pal.soft + ';--cat-border:' + pal.border + ';--g:' + G.color + ';--g-soft:' + G.soft + ';--g-border:' + G.border + ';--g-deep:' + G.deep + '">' +
       '<span class="ft-card-accent" aria-hidden="true"></span>' +
       '<span class="ft-avatar' + (person.photo ? ' has-photo' : '') + '">' + avatar + sexGlyph + '</span>' +
@@ -218,8 +224,32 @@
       '</div>';
   }
 
+  // 扩展亲属（配偶父母、兄弟姐妹等）收起/展开按钮
+  function renderExtToggle(info, attr) {
+    const st = info && info.extStats;
+    if (!st || !st.total) return '';
+    const expanded = !!(info.opts && info.opts.showExtended);
+    const attrStr = attr || 'data-act="toggle-extended"';
+    const breakdown = [];
+    if (st.collateral) breakdown.push('旁系 ' + st.collateral);
+    if (st.inlawParents) breakdown.push('配偶父母 ' + st.inlawParents);
+    if (st.inlawSiblings) breakdown.push('配偶兄弟姐妹 ' + st.inlawSiblings);
+    const tail = breakdown.join(' · ');
+    const title = expanded
+      ? '收起扩展亲属，仅保留主线成员与直系层级（当前显示 ' + st.total + ' 位：' + tail + '）'
+      : '展开显示全部扩展亲属，完整查看配偶父母、兄弟姐妹等成员卡片与关系（共 ' + st.total + ' 位：' + tail + '）';
+    return '<button type="button" class="ext-toggle' + (expanded ? ' is-open' : '') + '" ' + attrStr +
+      ' aria-pressed="' + (expanded ? 'true' : 'false') + '" title="' + esc(title) + '">' +
+      '<svg class="ext-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (expanded ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6') + '"/></svg>' +
+      '<span class="ext-toggle-text">' + (expanded ? '扩展亲属已展开' : '扩展亲属已收起') + '</span>' +
+      '<em>' + st.total + '</em>' +
+      '<small>' + esc(tail) + '</small>' +
+      '<b>' + (expanded ? '点击收起' : '展开显示') + '</b>' +
+      '</button>';
+  }
+
   global.FamilyRender = {
-    esc, renderEdges, renderCards, renderCard, renderBands, renderGenerationLabels, renderLegend,
+    esc, renderEdges, renderCards, renderCard, renderBands, renderGenerationLabels, renderLegend, renderExtToggle,
     catFor, lifespan, genderText, firstChar, truncate
   };
 })(window);

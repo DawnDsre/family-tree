@@ -15,7 +15,7 @@
   let rootId = null;
   let selectedId = null;
   let firstLoad = true;
-  let treeOpts = { up: 3, down: 3, showSpouses: true, classifyBy: 'generation' };
+  let treeOpts = { up: 3, down: 3, showSpouses: true, showExtended: false, classifyBy: 'generation' };
   let treeInfo = null;
   let treeLayoutKey = '';
   let forceFit = false;
@@ -64,7 +64,8 @@
     lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     pin: '<path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
-    file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>'
+    file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
+    book: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 0 5 22z"/><path d="M9 7h6M9 11h6"/>'
   };
   function ico(name, cls) {
     return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
@@ -72,6 +73,7 @@
 
   const NAV = [
     { id: 'tree', label: '世系图', short: '世系图', icon: 'tree', title: '世系图', sub: '围绕中心成员，清晰呈现世代与亲属关系' },
+    { id: 'documents', label: '家谱文档', short: '文档', icon: 'book', title: '家谱文档', sub: '多文档管理：选择加载、新建与保存独立命名的家谱' },
     { id: 'persons', label: '成员名录', short: '成员', icon: 'users', title: '成员名录', sub: '成员档案、排行标注与快捷维护' },
     { id: 'relations', label: '家庭关系', short: '关系', icon: 'heart', title: '家庭关系', sub: '以家庭组为单位的婚姻、亲子与核查' },
     { id: 'query', label: '称谓查询', short: '查询', icon: 'search', title: '称谓查询', sub: '推算两人之间的亲属称谓与关系路径' },
@@ -118,6 +120,10 @@
     return p ? (p.name || '未命名') : '（未知成员）';
   };
   const years = (p) => BD ? BD.formatLifespan(p) : ([p.birthYear, p.deathYear].filter((x) => x != null).join('–') || '年份未详');
+  const docBaseName = () => {
+    const n = global.FamilyDocs && global.FamilyDocs.activeName ? global.FamilyDocs.activeName() : '';
+    return String(n || '家谱').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) || '家谱';
+  };
 
   function avatarHtml(p, cls) {
     const g = p && p.gender === 'M' ? ' is-male' : p && p.gender === 'F' ? ' is-female' : '';
@@ -192,6 +198,8 @@
       if (o.keepInspector === false) inspectorOpen = false;
       else if (o.selectId) inspectorOpen = true;
       firstLoad = false;
+      // 每次状态刷新后自动把当前数据写回当前命名的家谱文档（多文档互不覆盖）
+      if (global.FamilyDocs) global.FamilyDocs.syncActive(state, { rootId: rootId });
       render();
       if (o.selectId && currentView === 'tree') {
         setTimeout(() => { if (global.FamilyTreeCanvas) global.FamilyTreeCanvas.centerOn(o.selectId); }, 40);
@@ -215,7 +223,7 @@
     $$('.view').forEach((sec) => {
       sec.classList.toggle('active', sec.id === 'view-' + currentView);
     });
-    const map = { tree: renderTree, persons: renderPersons, relations: renderRelations, query: renderQuery, data: renderData };
+    const map = { tree: renderTree, documents: renderDocuments, persons: renderPersons, relations: renderRelations, query: renderQuery, data: renderData };
     (map[currentView] || renderTree)();
   }
 
@@ -231,7 +239,19 @@
     if (s) s.textContent = meta.sub;
     const count = $('[data-count="persons"]');
     if (count) count.textContent = state.persons.length;
+    if (global.FamilyDocs) global.FamilyDocs.syncIndicator();
     if (global.FamilyPublishUI) global.FamilyPublishUI.syncChrome();
+  }
+
+  // ============================================================
+  // 家谱文档视图（多文档列表）
+  // ============================================================
+  function renderDocuments() {
+    const view = $('#view-documents');
+    if (!view) return;
+    view.innerHTML = global.FamilyDocs
+      ? global.FamilyDocs.viewHtml()
+      : '<div class="page"><div class="panel"><div class="empty-list"><h3>文档模块未加载</h3><p>请刷新页面后重试。</p></div></div></div>';
   }
 
   // ============================================================
@@ -256,7 +276,7 @@
     if (!info) { rootId = defaultRoot(state); info = S.computeTree(state, rootId, treeOpts); }
     if (!info) return;
     treeInfo = info;
-    const key = [rootId, treeOpts.up, treeOpts.down, treeOpts.showSpouses, treeOpts.classifyBy, state.persons.length, state.relations.length].join('|');
+    const key = [rootId, treeOpts.up, treeOpts.down, treeOpts.showSpouses, treeOpts.showExtended, treeOpts.classifyBy, state.persons.length, state.relations.length].join('|');
     const reset = key !== treeLayoutKey || forceFit;
     treeLayoutKey = key;
     forceFit = false;
@@ -273,6 +293,7 @@
             '<label class="inline-field"><span>下延</span><select id="tree-down" aria-label="下延代数">' + numOpts(treeOpts.down) + '</select></label>' +
             '<label class="inline-field"><span>分类</span><select id="tree-classify" aria-label="分类依据">' + S.DIMENSIONS.map((d) => '<option value="' + d.id + '"' + (treeOpts.classifyBy === d.id ? ' selected' : '') + '>' + d.label + '</option>').join('') + '</select></label>' +
             '<label class="inline-check"><input type="checkbox" id="tree-spouses"' + (treeOpts.showSpouses ? ' checked' : '') + '><span>含配偶</span></label>' +
+            '<label class="inline-check ext-check" title="默认收起配偶父母、兄弟姐妹等扩展亲属，避免影响主线层级辨识"><input type="checkbox" id="tree-extended"' + (treeOpts.showExtended ? ' checked' : '') + '><span>扩展亲属</span></label>' +
           '</div>' +
           '<div class="tree-bar-group tree-bar-right">' +
             '<span class="stats-pills" aria-label="族谱统计">' +
@@ -284,6 +305,7 @@
         '</div>' +
         '<div class="tree-subbar">' +
           R.renderLegend(info) +
+          R.renderExtToggle(info) +
           '<span class="tree-subhint">拖动空白平移 · 滚轮缩放 · 点击成员查看资料</span>' +
         '</div>' +
         '<div class="tree-content">' +
@@ -960,6 +982,7 @@
           saveTitle: (title) => {
             state.settings = Object.assign({}, state.settings, { treeTitle: title });
             DB.setSetting('settings', state.settings).catch(() => {});
+            if (global.FamilyDocs && global.FamilyDocs.renameActive) global.FamilyDocs.renameActive(title).catch(() => {});
           }
         });
         break;
@@ -969,6 +992,13 @@
         global.MindMap.open(state, (report) => refresh({ keepInspector: false }).then(() => toast('已同步：新增成员 ' + report.addedPersons + '、更新 ' + report.updatedPersons + '、新增关系 ' + report.addedRelations + (report.deletedRelations ? '、删除关系 ' + report.deletedRelations : ''))));
         break;
       case 'rel-mode': relMode = el.dataset.mode === 'list' ? 'list' : 'groups'; renderRelations(); break;
+      case 'toggle-extended': {
+        treeOpts.showExtended = !treeOpts.showExtended;
+        treeLayoutKey = ''; forceFit = true;
+        renderTree();
+        toast(treeOpts.showExtended ? '已展开显示扩展亲属（完整卡片与关系）' : '已收起扩展亲属，仅保留主线成员与层级');
+        break;
+      }
       case 'audit-graph': auditAndNormalize(); break;
       case 'add-relation': closeModal(); global.FamilyEditors.openAddRelation(selectedId || undefined); break;
       case 'del-relation': askDeleteRelation(id); break;
@@ -985,22 +1015,26 @@
         renderQuery();
         break;
       }
-      case 'export-json':
-        download('家谱完整备份-' + dateStr() + '.json', IO.toJsonBackup(state), 'application/json;charset=utf-8');
-        toast('已导出完整备份到本地文件');
+      case 'export-json': {
+        const base = docBaseName();
+        download(base + '-完整备份-' + dateStr() + '.json', IO.toJsonBackup(state), 'application/json;charset=utf-8');
+        toast('已导出「' + (global.FamilyDocs ? global.FamilyDocs.activeName() || '当前文档' : '家谱') + '」的完整备份');
         break;
-      case 'export-gedcom':
-        download('家谱-' + dateStr() + '.ged', IO.toGedcom(state), 'text/plain;charset=utf-8');
-        toast('已导出 GEDCOM 7.0');
+      }
+      case 'export-gedcom': {
+        const base = docBaseName();
+        download(base + '-' + dateStr() + '.ged', IO.toGedcom(state), 'text/plain;charset=utf-8');
+        toast('已导出 GEDCOM 7.0（当前文档）');
         break;
+      }
       case 'export-encrypted':
         global.FamilyEditors.openPassphrase({
           eyebrow: '加密备份', title: '设置加密口令', desc: '口令用于 AES-GCM 加密，请妥善保存；遗失后无法找回。', needConfirm: true,
           inputLabel: '设置口令（至少 4 位）', placeholder: '请输入口令', confirmLabel: '加密并导出',
           onSubmit: async (pass) => {
             const enc = await IO.encryptText(IO.toJsonBackup(state), pass);
-            download('家谱加密备份-' + dateStr() + '.json', enc, 'application/json;charset=utf-8');
-            toast('已导出加密备份');
+            download(docBaseName() + '-加密备份-' + dateStr() + '.json', enc, 'application/json;charset=utf-8');
+            toast('已导出当前文档的加密备份');
           }
         });
         break;
@@ -1030,14 +1064,14 @@
         break;
       case 'clear-all':
         global.FamilyEditors.openConfirm({
-          eyebrow: '清空数据', title: '清空全部本地数据？',
-          message: '将删除本机全部成员、关系与照片，此操作不可撤销。建议先导出备份。',
+          eyebrow: '清空数据', title: '清空当前文档的全部内容？',
+          message: '将删除当前文档中的全部成员、关系与照片，此操作不可撤销；其他家谱文档不受影响。建议先导出备份。',
           confirmLabel: '确认清空', danger: true,
           onConfirm: () => {
-            DB.replaceAll({ persons: [], relations: [], sources: [], settings: { seeded: true, isSample: false, gateConfirmed: false } })
+            DB.replaceAll({ persons: [], relations: [], sources: [], settings: { seeded: true, isSample: false, gateConfirmed: false, treeTitle: global.FamilyDocs ? global.FamilyDocs.activeName() : '我的家谱' } })
               .then(() => DB.appendRevision('清空数据', ''))
               .then(() => { selectedId = null; rootId = null; desensPreview = null; queryResult = null; firstLoad = true; return refresh({}); })
-              .then(() => toast('本地数据已清空'));
+              .then(() => toast('当前文档内容已清空'));
           }
         });
         break;
@@ -1048,8 +1082,8 @@
         };
         if (!state.persons.length) { doRestore(); break; }
         global.FamilyEditors.openConfirm({
-          eyebrow: '载入示例', title: '用示例家谱替换当前数据？',
-          message: '当前本地数据将被脱敏样例数据替换，建议先导出备份。',
+          eyebrow: '载入示例', title: '用示例家谱替换当前文档？',
+          message: '当前文档的本地数据将被脱敏样例数据替换，其他家谱文档不受影响；建议先导出备份。',
           confirmLabel: '载入示例', danger: true,
           onConfirm: doRestore
         });
@@ -1104,6 +1138,7 @@
     } else if (id === 'tree-up') { treeOpts.up = Number(el.value); renderTree(); }
     else if (id === 'tree-down') { treeOpts.down = Number(el.value); renderTree(); }
     else if (id === 'tree-spouses') { treeOpts.showSpouses = el.checked; renderTree(); }
+    else if (id === 'tree-extended') { treeOpts.showExtended = el.checked; treeLayoutKey = ''; forceFit = true; renderTree(); }
     else if (id === 'tree-classify') { treeOpts.classifyBy = el.value; renderTree(); }
     else if (id === 'persons-gender') { personFilters.gender = el.value; updatePersonsList(); }
     else if (id === 'persons-rank') { personFilters.rank = el.value; updatePersonsList(); }
@@ -1193,11 +1228,46 @@
         toast: toast
       });
     }
+    if (global.FamilyDocs) {
+      global.FamilyDocs.init({
+        getState: () => state,
+        getRootId: () => rootId,
+        refresh: refresh,
+        toast: toast,
+        openModal: openModal,
+        closeModal: closeModal,
+        setView: setView,
+        onSwitch: async (doc) => {
+          // 切换到另一文档：清空界面选择状态与查询结果，载入该文档并回到世系图继续编辑
+          selectedId = null;
+          rootId = (doc && doc.rootId) || null;
+          firstLoad = true;
+          queryResult = null; queryA = null; queryB = null;
+          desensPreview = null; graphAuditNotice = '';
+          relFilter = '';
+          inspectorOpen = false;
+          treeLayoutKey = ''; forceFit = true;
+          currentView = 'tree';
+          try { history.replaceState(null, '', '#tree'); } catch (e) {}
+          await refresh({ rootId: rootId || undefined, resetFit: true, keepInspector: false });
+        },
+        onRenamed: (doc) => {
+          state.settings = Object.assign({}, state.settings, { treeTitle: doc.name });
+          updateChrome();
+          if (currentView === 'documents') renderDocuments(); else render();
+        },
+        rerender: () => {
+          updateChrome();
+          if (currentView === 'documents') renderDocuments(); else render();
+        }
+      });
+    }
     if (global.FamilyPublishUI) {
       global.FamilyPublishUI.init({
         getState: () => state,
         getRootId: () => rootId,
-        getTreeTitle: () => (state.settings && state.settings.treeTitle) || '家谱',
+        getTreeTitle: () => (global.FamilyDocs && global.FamilyDocs.activeName()) || (state.settings && state.settings.treeTitle) || '家谱',
+        getDocName: () => (global.FamilyDocs && global.FamilyDocs.activeName()) || '',
         refresh: refresh,
         toast: toast,
         openModal: openModal,
@@ -1232,6 +1302,10 @@
             sources: st.sources || [],
             settings: st.settings || {}
           });
+          // 把解密出的线上家谱登记为一个命名文档（多文档模式下仍可新建本机其他文档）
+          if (global.FamilyDocs) {
+            try { await global.FamilyDocs.adoptOnline(payload || {}); } catch (e) { /* ignore */ }
+          }
           firstLoad = true;
           await refresh({ rootId: (payload && payload.rootId) || null, resetFit: true });
           if (global.FamilyPublish && global.FamilyPublish.recordSynced) {
@@ -1243,7 +1317,12 @@
       return;
     }
 
-    DB.seedIfEmpty(false).then(() => refresh({}));
+    // 本机模式：先初始化多文档（首次使用会把现有数据或示例数据保存为第一个命名文档），再刷新界面
+    const boot = global.FamilyDocs ? global.FamilyDocs.bootLocal() : DB.seedIfEmpty(false);
+    boot.then(() => refresh({})).catch((err) => {
+      if (global.console && console.error) console.error('[boot]', err);
+      return DB.seedIfEmpty(false).then(() => refresh({}));
+    });
   }
 
   // 供调试与自动化测试使用（只读引用）
@@ -1252,6 +1331,7 @@
     getView: () => currentView,
     getRootId: () => rootId,
     getSelectedId: () => selectedId,
+    getTreeOpts: () => Object.assign({}, treeOpts),
     refresh: refresh,
     setView: setView,
     selectPerson: selectPerson

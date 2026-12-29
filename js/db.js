@@ -2,8 +2,10 @@
   'use strict';
 
   const DB_NAME = 'family-tree-local';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const STORES = ['persons', 'relations', 'sources', 'meta'];
+  // 工作区存储（persons/relations/sources/meta）始终对应「当前打开的文档」；
+  // docs 存储保存每个命名文档的完整快照，彼此独立、互不覆盖。
   let dbPromise = null;
 
   function uid() {
@@ -35,6 +37,10 @@
         }
         if (!db.objectStoreNames.contains('meta')) {
           db.createObjectStore('meta', { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains('docs')) {
+          const ds = db.createObjectStore('docs', { keyPath: 'id' });
+          ds.createIndex('updatedAt', 'updatedAt', { unique: false });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -111,6 +117,35 @@
   }
 
   function deleteRelation(id) { return remove('relations', id); }
+
+  // ---------- 多文档存储 ----------
+  function listDocs() {
+    return tx(['docs'], 'readonly', (t, setResult) => {
+      const out = [];
+      const req = t.objectStore('docs').openCursor();
+      req.onsuccess = () => {
+        const c = req.result;
+        if (!c) { setResult(out); return; }
+        const v = c.value || {};
+        const ps = Array.isArray(v.persons) ? v.persons : [];
+        out.push({
+          id: v.id,
+          name: v.name || '未命名家谱',
+          createdAt: v.createdAt || '',
+          updatedAt: v.updatedAt || '',
+          rootId: v.rootId || '',
+          personCount: ps.length,
+          relationCount: Array.isArray(v.relations) ? v.relations.length : 0,
+          previewNames: ps.slice(0, 4).map((p) => (p && p.name) || '未命名'),
+          isSample: !!(v.settings && v.settings.isSample)
+        });
+        c.continue();
+      };
+    });
+  }
+  function getDoc(id) { return get('docs', id); }
+  function putDoc(doc) { return put('docs', doc); }
+  function deleteDoc(id) { return remove('docs', id); }
 
   function setSetting(key, value) {
     return put('meta', { key, value, updatedAt: now() });
@@ -216,6 +251,7 @@
   global.FamilyDB = {
     open, getAll, get, put, remove, loadState, savePerson, saveRelation,
     deletePerson, deleteRelation, setSetting, appendRevision, replaceAll,
-    getMeta, commitBatch, sampleData, seedIfEmpty, uid, now
+    getMeta, commitBatch, sampleData, seedIfEmpty, uid, now,
+    listDocs, getDoc, putDoc, deleteDoc
   };
 })(window);

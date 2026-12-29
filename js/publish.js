@@ -542,6 +542,7 @@
     const changed = hasUnpublishedChanges(state);
     const creds = currentSecureCreds(cfg);
     const accountName = creds ? creds.account : '';
+    const docName = ctx && ctx.getDocName ? ctx.getDocName() : '';
 
     const savedText = saved && saved.at
       ? '已保存到本机 · ' + fmtTime(saved.at) + '（编辑内容已实时写入本机 IndexedDB）'
@@ -579,6 +580,7 @@
         '<p class="panel-sub"><strong>保存</strong>只写入本机浏览器；<strong>保存并发布</strong>先保存本机，再把完整家谱以 <strong>AES-GCM 密文</strong>写入 GitHub 仓库 <code>' + SECURE_PATH + '</code>，同时更新公开脱敏副本 <code>' + DATA_PATH + '</code>。固定链接打开后需用访问账号与密码登录，登录后才能看到真实内容并继续编辑。</p>' +
       '</div><span class="pill pill-pine">' + IC.lock + '登录保护</span></div>' +
       '<div class="pub-status">' +
+        (docName ? '<div class="pub-row"><span class="pub-key">当前文档</span><span class="pub-val">「' + esc(docName) + '」 · 保存与发布均针对这份打开的文档；其他家谱文档独立保存在本机文档列表</span></div>' : '') +
         '<div class="pub-row"><span class="pub-key">本机保存</span><span class="pub-val">' + esc(savedText) + '</span></div>' +
         '<div class="pub-row"><span class="pub-key">云端发布</span><span class="pub-val">' + publishHtml + '</span></div>' +
         '<div class="pub-row"><span class="pub-key">固定链接</span><span class="pub-val">' + linkHtml + '</span></div>' +
@@ -826,7 +828,8 @@
         '<button type="button" class="icon-btn" data-act="close-modal" aria-label="关闭">' + IC.close + '</button></div>' +
       '<div class="modal-body">' +
         '<div class="pub-status pub-status-compact">' +
-          '<div class="pub-row"><span class="pub-key">目标仓库</span><span class="pub-val">' + esc(cfg.owner + '/' + cfg.repo) + ' · 分支 ' + esc(cfg.branch) + '</span></div>' +
+          '<div class="pub-row"><span class="pub-key">发布文档</span><span class="pub-val">' + esc(ctx.getTreeTitle ? ctx.getTreeTitle() : '家谱') + ' · 仅发布当前打开的文档；固定链接登录后载入该文档（' + esc(total) + '）</span></div>' +
+        '<div class="pub-row"><span class="pub-key">目标仓库</span><span class="pub-val">' + esc(cfg.owner + '/' + cfg.repo) + ' · 分支 ' + esc(cfg.branch) + '</span></div>' +
           '<div class="pub-row"><span class="pub-key">固定链接</span><span class="pub-val"><a class="pub-link" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(url) + '</a></span></div>' +
           '<div class="pub-row"><span class="pub-key">加密文件</span><span class="pub-val"><code>' + SECURE_PATH + '</code> · 完整家谱 ' + esc(total) + ' · 使用访问账号 <strong>' + esc(creds.account) + '</strong> 派生密钥（AES-GCM-256）</span></div>' +
           '<div class="pub-row"><span class="pub-key">脱敏副本</span><span class="pub-val"><code>' + DATA_PATH + '</code> · ' + esc(fields) + ' · ' + report.personCount + ' 位成员、' + report.relationCount + ' 条关系（公开只读页用）</span></div>' +
@@ -994,8 +997,9 @@
     switch (act) {
       case 'save-local': {
         const at = saveLocal();
-        ctx.toast('已保存到本机 · ' + fmtTime(at));
+        const docName = ctx.getDocName ? ctx.getDocName() : '';
         await Promise.resolve(ctx.refresh()).catch(function () {});
+        ctx.toast('已保存到本机 · ' + fmtTime(at) + (docName ? ' · 文档「' + docName + '」' : ''));
         break;
       }
       case 'save-and-publish':

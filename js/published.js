@@ -9,7 +9,7 @@
   const S = global.FamilyTreeStyle;
   const esc = R.esc;
 
-  const opts = { up: 3, down: 3, showSpouses: true, classifyBy: 'generation' };
+  const opts = { up: 3, down: 3, showSpouses: true, showExtended: false, classifyBy: 'generation' };
   const PREVIEW_KEY = 'ft.publish.preview';
   const ICON_FIT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
 
@@ -137,6 +137,7 @@
             '<label class="inline-field"><span>下延</span><select id="pub-down" aria-label="下延代数">' + numOptions(opts.down) + '</select></label>' +
             '<label class="inline-field"><span>分类</span><select id="pub-classify" aria-label="分类依据">' + dimOptions(opts.classifyBy) + '</select></label>' +
             '<label class="inline-check"><input type="checkbox" id="pub-spouses"' + (opts.showSpouses ? ' checked' : '') + '><span>含配偶</span></label>' +
+            '<label class="inline-check ext-check"><input type="checkbox" id="pub-extended"' + (opts.showExtended ? ' checked' : '') + '><span>扩展亲属</span></label>' +
           '</div>' +
           '<div class="tree-bar-group tree-bar-right">' +
             '<span class="stats-pills" aria-label="族谱统计">' +
@@ -147,6 +148,7 @@
         '</div>' +
         '<div class="tree-subbar">' +
           R.renderLegend(info) +
+          R.renderExtToggle(info, 'data-pub-ext="toggle"') +
           '<span class="tree-subhint">只读视图 · 依据：' + esc(dim.label) + ' · 拖动空白平移，滚轮缩放，双击适应屏幕</span>' +
         '</div>' +
         '<div class="tree-content">' +
@@ -198,6 +200,17 @@
     if (cls) cls.addEventListener('change', function () { opts.classifyBy = cls.value; render(); });
     const sp = $('pub-spouses');
     if (sp) sp.addEventListener('change', function () { opts.showSpouses = sp.checked; render(); });
+    const ext = $('pub-extended');
+    if (ext) ext.addEventListener('change', function () { opts.showExtended = ext.checked; render(); });
+    const subbar = global.document.querySelector('.pub-tree .tree-subbar');
+    if (subbar) {
+      subbar.addEventListener('click', function (ev) {
+        if (!ev.target.closest('[data-pub-ext]')) return;
+        ev.preventDefault();
+        opts.showExtended = !opts.showExtended;
+        render();
+      });
+    }
     const zoom = $('pub-viewport');
     if (zoom) {
       zoom.addEventListener('click', function (ev) {

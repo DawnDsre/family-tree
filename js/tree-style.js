@@ -145,7 +145,7 @@
   }
 
   function computeTree(state, rootId, opts) {
-    const o = Object.assign({ up: 3, down: 3, showSpouses: true, classifyBy: 'generation' }, opts || {});
+    const o = Object.assign({ up: 3, down: 3, showSpouses: true, showExtended: false, classifyBy: 'generation' }, opts || {});
     const K = global.Kinship;
     const FU = global.FamilyUnits;
     const index = K.buildIndex(state);
@@ -196,6 +196,31 @@
         }
       }
     }
+    // 主线血亲：中心成员本人 + 直系祖先 + 直系后代（旁系兄弟姐妹、叔伯姑舅等不在此列）
+    const lineage = new Set([rootId]);
+    (function markUp(start, max) {
+      let cur = [start];
+      for (let d = 0; d < max; d++) {
+        const next = [];
+        cur.forEach((id) => K.parents(index, id).forEach((p) => {
+          if (!lineage.has(p)) { lineage.add(p); next.push(p); }
+        }));
+        cur = next;
+        if (!cur.length) break;
+      }
+    })(rootId, o.up);
+    (function markDown(start, max) {
+      let cur = [start];
+      for (let d = 0; d < max; d++) {
+        const next = [];
+        cur.forEach((id) => K.children(index, id).forEach((c) => {
+          if (!lineage.has(c)) { lineage.add(c); next.push(c); }
+        }));
+        cur = next;
+        if (!cur.length) break;
+      }
+    })(rootId, o.down);
+
     const spouseIds = new Set();
     if (o.showSpouses) {
       Array.from(levels.keys()).forEach((id) => {
@@ -206,6 +231,69 @@
     }
     // 未通过血亲/亲子家庭组到达的成员视为姻亲配偶
     levels.forEach((_, id) => { if (!bloodIds.has(id)) spouseIds.add(id); });
+
+    // 扩展亲属（姻亲）：配偶的父母与兄弟姐妹；仅对主线成员的配偶上溯一代，避免无限扩张
+    const inlawIds = new Set();
+    const inlawParents = new Set();
+    const inlawSiblings = new Set();
+    if (o.showSpouses) {
+      Array.from(spouseIds).forEach((sid) => {
+        if (!levels.has(sid)) return;
+        const partners = K.spouses(index, sid);
+        if (!partners.some((p) => lineage.has(p))) return;
+        const slv = levels.get(sid);
+        const pars = K.parents(index, sid);
+        pars.forEach((pid) => {
+          if (!levels.has(pid) && slv - 1 >= -o.up) {
+            levels.set(pid, slv - 1);
+            inlawIds.add(pid);
+            inlawParents.add(pid);
+          }
+        });
+        pars.forEach((pid) => {
+          K.children(index, pid).forEach((sib) => {
+            if (sib === sid || levels.has(sib)) return;
+            levels.set(sib, slv);
+            inlawIds.add(sib);
+            inlawSiblings.add(sib);
+          });
+        });
+      });
+    }
+
+    // 主线成员 = 直系血亲 + 直系成员的配偶；其余可见成员（旁系、旁系后代、姻亲扩展）统一归为扩展亲属
+    const mainIds = new Set(lineage);
+    if (o.showSpouses) {
+      Array.from(spouseIds).forEach((sid) => {
+        if (!levels.has(sid)) return;
+        const partners = K.spouses(index, sid);
+        if (partners.some((p) => lineage.has(p))) mainIds.add(sid);
+      });
+    }
+    const extendedIds = new Set();
+    levels.forEach((_, id) => { if (!mainIds.has(id)) extendedIds.add(id); });
+    let extCollateral = 0, extInlawParents = 0, extInlawSiblings = 0;
+    extendedIds.forEach((id) => {
+      if (inlawParents.has(id)) extInlawParents++;
+      else if (inlawSiblings.has(id)) extInlawSiblings++;
+      else extCollateral++;
+    });
+    const extStats = {
+      total: extendedIds.size,
+      collateral: extCollateral,
+      inlawParents: extInlawParents,
+      inlawSiblings: extInlawSiblings,
+      hidden: !o.showExtended
+    };
+
+    // 默认收起扩展亲属：仅保留主线参与布局、图例统计与连线，避免干扰主线和层级辨识
+    if (!o.showExtended) {
+      extendedIds.forEach((id) => {
+        levels.delete(id);
+        spouseIds.delete(id);
+        bloodIds.delete(id);
+      });
+    }
 
     // 家庭组连线：同一夫妻与其子女组只生成一条共享支线
     const familyEdges = [];
@@ -332,6 +420,7 @@
       opts: o, index, levels, byLevel: orderOf, sortedLevels, pos, pathOf, rootId,
       stateRelations: state.relations || [],
       spouseIds, bloodUp, bloodDown, cats, legend, identity, W, H, units, familyEdges,
+      mainIds, extendedIds, inlawIds, extStats,
       geom: { COL, ROW, NODE_W, NODE_H, PAD_Y, GUTTER_L, AXIS }
     };
   }

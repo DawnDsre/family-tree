@@ -1,4 +1,4 @@
-const CACHE = 'family-tree-local-v14';
+const CACHE = 'family-tree-local-v15';
 const PREFIX = 'family-tree-local-';
 const ASSETS = [
   './',
@@ -23,6 +23,7 @@ const ASSETS = [
   './js/editors.js',
   './js/secure.js',
   './js/publish.js',
+  './js/docs.js',
   './js/app.js',
   './js/mindmap.js',
   './js/published.js'
