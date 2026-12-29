@@ -1346,6 +1346,7 @@
     if (global.FamilyEditors) {
       global.FamilyEditors.init({
         getState: () => state,
+        getSelectedId: () => selectedId,
         refresh: refresh,
         toast: toast
       });

@@ -1,4 +1,4 @@
-const CACHE = 'family-tree-local-v16';
+const CACHE = 'family-tree-local-v17';
 const PREFIX = 'family-tree-local-';
 const ASSETS = [
   './',

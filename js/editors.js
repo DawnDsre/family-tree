@@ -160,6 +160,93 @@
       (same ? ' · 已与建议一致' : ' <button type="button" class="link-btn" data-eact="apply-rank-suggestion" data-code="' + esc(sug.code) + '">采用建议</button>');
   }
 
+  // 新增成员时的亲属关系绑定（下一辈自动关联父母关系；不唯一时由用户选择）
+  function personBindSectionHtml(st, defaultRel, anchorId) {
+    if (!st.persons.length) return '';
+    const opts = [['child', '作为下一辈（子女）'], ['spouse', '作为配偶'], ['parent', '作为上一辈（父母）'], ['none', '独立成员（暂不关联）']];
+    const anchorOptions = st.persons.map((p) => '<option value="' + esc(p.id) + '"' + (p.id === anchorId ? ' selected' : '') + '>' + esc(p.name || '未命名') + '</option>').join('');
+    return '<div class="form-section" id="pf-rel-section">' +
+      '<div class="form-section-title"><span>亲属关系绑定</span></div>' +
+      '<div class="field-row-2">' +
+        '<div class="field"><label for="pf-rel">新成员与现有成员的关系</label><select id="pf-rel">' +
+          opts.map((o) => '<option value="' + o[0] + '"' + (o[0] === defaultRel ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+        '</select></div>' +
+        '<div class="field" id="pf-anchor-field"><label for="pf-anchor">关联成员</label><select id="pf-anchor">' + anchorOptions + '</select></div>' +
+      '</div>' +
+      '<div class="field" id="pf-bind-wrap"></div>' +
+      '<div class="plan-preview"><div class="plan-preview-title"><span class="plan-preview-dot"></span>将创建的亲属关系</div><div id="pf-rel-lines" class="plan-preview-body"></div></div>' +
+    '</div>';
+  }
+
+  function paintPersonBind() {
+    const relEl = $('#pf-rel');
+    if (!relEl) return;
+    const st = stateNow();
+    const rel = relEl.value;
+    const anchorSel = $('#pf-anchor');
+    const anchorId = anchorSel ? anchorSel.value : '';
+    const fieldWrap = $('#pf-anchor-field');
+    if (fieldWrap) fieldWrap.style.display = rel === 'none' ? 'none' : '';
+    const bindWrap = $('#pf-bind-wrap');
+    const linesEl = $('#pf-rel-lines');
+    if (bindWrap) {
+      if (rel === 'none') {
+        bindWrap.innerHTML = '<p class="rel-note">不建立亲属关系，新成员将作为独立成员保存，可稍后在关系管理中补充。</p>';
+      } else if (rel === 'child') {
+        const FU = global.FamilyUnits;
+        const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(st, anchorId) : null;
+        if (pb) {
+          const hint = pb.ambiguous
+            ? '当前成员存在多位配偶或共同父母，请选择本次新增成员要绑定的父母关系；保存后连线将从所选关系的「配偶」节点引出。'
+            : (pb.unique
+              ? '已自动关联到当前成员的唯一父母关系（' + esc(pb.couples[0].short) + '）；保存后连线将从两人之间的「配偶」节点引出。'
+              : '当前成员暂无配偶或共同父母记录，新成员将仅与当前成员建立亲子关系。');
+          bindWrap.innerHTML = '<label for="pf-parentbind">父母关系绑定</label><select id="pf-parentbind">' +
+            (pb.ambiguous ? '<option value="">请选择要绑定的父母关系…</option>' : '') +
+            pb.options.map((o) => '<option value="' + esc(o.key) + '"' + (o.key === pb.autoKey ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') +
+            '</select><div class="field-hint">' + hint + '</div>';
+        } else {
+          bindWrap.innerHTML = '';
+        }
+      } else if (rel === 'spouse') {
+        bindWrap.innerHTML = '<div class="field-hint">将建立「' + esc(nameOf(anchorId)) + ' ↔ 新成员」的配偶关系。</div>';
+      } else if (rel === 'parent') {
+        bindWrap.innerHTML = '<div class="field-hint">新成员将作为「' + esc(nameOf(anchorId)) + '」的父母（上一辈），建立 新成员 → ' + esc(nameOf(anchorId)) + ' 的亲子关系。</div>';
+      }
+    }
+    if (rel !== 'child' && linesEl) {
+      if (rel === 'none') linesEl.innerHTML = '<div class="plan-line"><span>不创建亲属关系</span></div>';
+      else if (rel === 'spouse') linesEl.innerHTML = '<div class="plan-line"><span class="plan-check">✓</span><span>新增配偶关系：' + esc(nameOf(anchorId)) + ' ↔ 新成员（婚姻）</span></div>';
+      else if (rel === 'parent') linesEl.innerHTML = '<div class="plan-line"><span class="plan-check">✓</span><span>新增亲子关系：新成员 → ' + esc(nameOf(anchorId)) + '（亲生）</span></div>';
+      return;
+    }
+    paintPersonBindLines();
+  }
+
+  function paintPersonBindLines() {
+    const linesEl = $('#pf-rel-lines');
+    if (!linesEl) return;
+    const relEl = $('#pf-rel');
+    if (!relEl) return;
+    const st = stateNow();
+    const rel = relEl.value;
+    const anchorId = $('#pf-anchor') ? $('#pf-anchor').value : '';
+    if (rel === 'none') { linesEl.innerHTML = '<div class="plan-line"><span>不创建亲属关系</span></div>'; return; }
+    if (rel === 'spouse') { linesEl.innerHTML = '<div class="plan-line"><span class="plan-check">✓</span><span>新增配偶关系：' + esc(nameOf(anchorId)) + ' ↔ 新成员（婚姻）</span></div>'; return; }
+    if (rel === 'parent') { linesEl.innerHTML = '<div class="plan-line"><span class="plan-check">✓</span><span>新增亲子关系：新成员 → ' + esc(nameOf(anchorId)) + '（亲生）</span></div>'; return; }
+    const FU = global.FamilyUnits;
+    const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(st, anchorId) : null;
+    const key = $('#pf-parentbind') ? $('#pf-parentbind').value : '';
+    const pids = pb ? FU.resolveParentBinding(pb, key) : null;
+    if (!pids) {
+      linesEl.innerHTML = '<div class="plan-error">请选择新成员要绑定的父母关系</div>';
+      return;
+    }
+    linesEl.innerHTML = pids.map((pid) =>
+      '<div class="plan-line"><span class="plan-check">✓</span><span>父母 → 子女：' + esc(nameOf(pid)) + ' → 新成员（亲生）</span></div>'
+    ).join('');
+  }
+
   function openPersonForm(id) {
     const st = stateNow();
     const p = id ? st.persons.find((x) => x.id === id) : null;
@@ -169,6 +256,9 @@
     const moreOpen = !!(p && (v.birthPlace || v.deathPlace || v.occupation || v.bio || v.note));
     photoState = { current: v.photo || '', pending: undefined, busy: false };
     const isEdit = !!p;
+    const curSel = (!isEdit && ctx.getSelectedId) ? ctx.getSelectedId() : '';
+    const selId = (curSel && st.persons.some((x) => x.id === curSel)) ? curSel : (st.persons[0] ? st.persons[0].id : '');
+    const defaultRel = (!isEdit && curSel && st.persons.some((x) => x.id === curSel)) ? 'child' : 'none';
 
     openModal(
       modalHead(isEdit ? '成员资料' : '新增成员', isEdit ? '编辑成员' : '添加成员', isEdit ? '修改后将立即同步到世系图与所有视图' : '仅填写姓名即可保存，其余资料可稍后补充') +
@@ -217,6 +307,7 @@
           '</div>' +
         '</div>' +
 
+        (!isEdit ? personBindSectionHtml(st, defaultRel, selId) : '') +
         '<details class="form-more"' + (moreOpen ? ' open' : '') + '>' +
           '<summary><span>更多资料</span><span class="summary-hint">籍贯、职业、生平与出处</span></summary>' +
           '<div class="form-more-body">' +
@@ -243,6 +334,7 @@
     birthHint('pf-bdate-mode', 'pf-birth', 'pf-bdate-hint');
     paintRankHint();
     paintPhoto();
+    paintPersonBind();
   }
 
   function savePersonForm() {
@@ -312,6 +404,73 @@
     if (BD) Object.assign(rec, BD.apply(rec, bres)); else rec.birthYear = bres.year;
     if (photoState.pending !== undefined) rec.photo = photoState.pending;
     else if (!old) rec.photo = '';
+    // 新增成员：按「亲属关系绑定」自动创建关系；下一辈绑定到所选父母关系（含共同父母）
+    let bind = null;
+    if (!old) {
+      const relEl = $('#pf-rel');
+      const rel = relEl ? relEl.value : 'none';
+      if (rel !== 'none') {
+        const anchorId = $('#pf-anchor') ? $('#pf-anchor').value : '';
+        if (!anchorId || !st.persons.some((x) => x.id === anchorId)) {
+          ctx.toast('请选择要关联的成员');
+          return;
+        }
+        if (rel === 'child') {
+          const FU = global.FamilyUnits;
+          const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(st, anchorId) : null;
+          const key = $('#pf-parentbind') ? $('#pf-parentbind').value : '';
+          const pids = pb ? FU.resolveParentBinding(pb, key) : null;
+          if (!pids) {
+            ctx.toast('请选择新成员要绑定的父母关系');
+            const el = $('#pf-parentbind');
+            if (el) el.focus();
+            return;
+          }
+          bind = { type: 'PARENT_CHILD', pids, down: true, subtype: 'biological' };
+        } else if (rel === 'spouse') {
+          bind = { type: 'UNION', pids: [anchorId], subtype: 'married' };
+        } else if (rel === 'parent') {
+          bind = { type: 'PARENT_CHILD', pids: [anchorId], down: false, subtype: 'biological' };
+        }
+      }
+    }
+    if (!old) {
+      rec.id = DB.uid();
+      rec.createdAt = DB.now();
+      rec.updatedAt = DB.now();
+      const relationsToPut = [];
+      if (bind) {
+        const mkRel = (from, to, type, subtype) => ({
+          id: DB.uid(), type, from, to, subtype,
+          startDate: '', endDate: '', place: '', note: '', confidence: 'certain',
+          createdAt: DB.now(), updatedAt: DB.now()
+        });
+        if (bind.type === 'UNION') {
+          relationsToPut.push(mkRel(rec.id, bind.pids[0], 'UNION', bind.subtype));
+        } else if (bind.down) {
+          bind.pids.forEach((pid) => relationsToPut.push(mkRel(pid, rec.id, 'PARENT_CHILD', bind.subtype)));
+        } else {
+          relationsToPut.push(mkRel(rec.id, bind.pids[0], 'PARENT_CHILD', bind.subtype));
+        }
+      }
+      const btn0 = $('[data-eact="save-person"]');
+      if (btn0) btn0.disabled = true;
+      DB.commitBatch({
+        personsToPut: [rec],
+        relationsToPut: relationsToPut,
+        revision: '新增成员：' + name + (bind ? '（已绑定 ' + relationsToPut.length + ' 条亲属关系）' : ''),
+        revisionAction: '成员资料'
+      }).then(() => {
+        closeModal();
+        ctx.refresh({ selectId: rec.id, revealId: rec.id, flashId: rec.id }).then(() => {
+          ctx.toast('已添加成员' + rankNotice + (bind ? '，并关联 ' + relationsToPut.length + ' 条亲属关系' : ''));
+        });
+      }).catch((err) => {
+        if (btn0) btn0.disabled = false;
+        ctx.toast('保存失败：' + (err && err.message ? err.message : '未知错误'));
+      });
+      return;
+    }
     const btn = $('[data-eact="save-person"]');
     if (btn) btn.disabled = true;
     DB.savePerson(rec)
@@ -459,7 +618,20 @@
       }
     } else if (rel === 'child') {
       subOptions = [['biological', '亲生'], ['adoptive', '收养'], ['step', '继亲'], ['unknown', '未详']];
-      if (spouses.length) {
+      const FU = global.FamilyUnits;
+      const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(st, anchorId) : null;
+      if (pb) {
+        const hint = pb.ambiguous
+          ? '当前成员存在多位配偶或共同父母，请选择本次新增子女要绑定的父母关系；连线将从所选关系的「配偶」节点引出。'
+          : (pb.unique
+            ? '已自动关联到当前成员的唯一父母关系（' + esc(pb.couples[0].short) + '）；连线将从两人之间的「配偶」节点引出。'
+            : '当前成员暂无配偶或共同父母记录，新子女将仅与当前成员建立亲子关系。');
+        extraHtml = '<div class="field"><label for="qa-parentbind">父母关系绑定</label>' +
+          '<select id="qa-parentbind" aria-label="父母关系绑定">' +
+          (pb.ambiguous ? '<option value="">请选择要绑定的父母关系…</option>' : '') +
+          pb.options.map((o) => '<option value="' + esc(o.key) + '"' + (o.key === pb.autoKey ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') +
+          '</select><div class="field-hint">' + hint + '</div></div>';
+      } else if (spouses.length) {
         extraHtml = '<label class="check-row"><input type="checkbox" id="qa-joint" checked><span>同时关联配偶为共同父母，父母双方共同指向同一子女</span></label>' +
           '<select id="qa-cospouse" aria-label="共同父母">' + spouses.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name || '未命名') + '（' + esc(lifeText(s)) + '）</option>').join('') + '</select>';
       } else {
@@ -536,6 +708,7 @@
       note: val('#qa-note').trim(),
       joint: chk('#qa-joint'),
       coSpouse: val('#qa-cospouse'),
+      parentBind: $('#qa-parentbind') ? val('#qa-parentbind') : undefined,
       linkKids: chk('#qa-link-kids'),
       newParent: chk('#qa-new-parent'),
       parentGender: val('#qa-pgender') || 'M'
@@ -567,6 +740,7 @@
     if (plan.error) {
       ctx.toast(plan.error);
       if (!String(input.name || '').trim()) { const el = $('#qa-name'); if (el) el.focus(); }
+      else if (String(plan.error).indexOf('父母关系') >= 0) { const el = $('#qa-parentbind'); if (el) el.focus(); }
       else if (String(plan.error).indexOf('日期') >= 0 || String(plan.error).indexOf('月') >= 0) { const el = $('#qa-bdate'); if (el) el.focus(); }
       return;
     }
@@ -1021,6 +1195,8 @@
       }
       paintRankHint();
     } else if (id === 'pf-rank') paintRankHint();
+    else if (id === 'pf-rel' || id === 'pf-anchor') paintPersonBind();
+    else if (id === 'pf-parentbind') paintPersonBindLines();
     else if (id === 'pf-photo-file') {
       const f = el.files && el.files[0];
       if (f) handlePhotoFile(f);

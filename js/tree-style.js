@@ -18,6 +18,10 @@
   };
   const SPOUSE = { key: 'spouse', label: '配偶', color: '#9a6a1f', soft: '#fbf1dc', border: '#e0c085', deep: '#7d5414', grad: 'linear-gradient(150deg, #c99945 0%, #a27529 100%)' };
 
+  // 布局几何常量：加宽夫妻列距，为两人之间的「配偶」连接节点留出空间
+  const COL = 232, ROW = 152, NODE_W = 176, NODE_H = 84, PAD_Y = 54, GUTTER_L = 96;
+  const PILL_W = 42, PILL_H = 18;
+
   function genderOf(person) {
     const g = person && (person.gender === 'M' || person.gender === 'F') ? person.gender : 'U';
     return GENDER[g];
@@ -142,6 +146,152 @@
       });
     }
     return seen;
+  }
+
+  // 连线几何：父母 → 子女统一由「配偶」中间节点（夫妻连接点）出发，经横向母线落到每个子女顶部；
+  // 未登记配偶的共同父母同样渲染配偶连接（虚线）；每个子女只保留一条落入线，避免重复覆盖。
+  function buildEdgePlan(info) {
+    const { pos, stateRelations, familyEdges } = info;
+    const out = { unions: [], connectors: [], stems: [], bars: [], buses: [], drops: [], joints: [], dots: [], edges: [] };
+    const unionKeys = new Set();
+    const unionList = [];
+    (stateRelations || []).forEach((r) => {
+      if (!r || r.type !== 'UNION') return;
+      const a = pos.get(r.from), b = pos.get(r.to);
+      if (!a || !b || Math.abs(a.y - b.y) >= 1) return;
+      const key = [r.from, r.to].sort().join('|');
+      if (unionKeys.has(key)) return;
+      unionKeys.add(key);
+      const left = a.x <= b.x ? a : b, right = a.x <= b.x ? b : a;
+      unionList.push({ key, left, right });
+    });
+
+    // 1) 可见家庭组连线 + 子女归属去重（优先已登记夫妻家庭组，其次共同父母组，最后单亲组）
+    const raw = (familyEdges || []).map((fe) => ({
+      fe,
+      ps: fe.parents.filter((p) => pos.has(p)),
+      cs: fe.children.filter((c) => pos.has(c))
+    })).filter((x) => x.ps.length && x.cs.length);
+    const prio = (x) => x.ps.length >= 2 ? (x.fe.unit && x.fe.unit.kind === 'couple' ? 4 : 3) : 1;
+    raw.sort((a, b) => prio(b) - prio(a));
+    const owned = new Set();
+    const edges = [];
+    raw.forEach((x) => {
+      const cs = x.cs.filter((c) => !owned.has(c));
+      if (!cs.length) return;
+      cs.forEach((c) => owned.add(c));
+      edges.push({ unit: x.fe.unit, parents: x.ps.slice(), children: cs, parentLv: x.fe.parentLv, childLv: x.fe.childLv });
+    });
+
+    // 2) 父母关系中间节点：相邻夫妻 / 共同父母位于两人之间的「配偶」节点；不相邻时置于本行下方由连接杆汇入
+    const keyOfPair = (a, b) => [a, b].sort().join('|');
+    const adjacentConn = new Map();
+    const infos = edges.map((e) => {
+      const pPos = e.parents.map((p) => pos.get(p));
+      const pCenters = pPos.map((p) => p.x + NODE_W / 2);
+      const cPos = e.children.map((c) => pos.get(c));
+      const childY = Math.min.apply(null, cPos.map((p) => p.y));
+      const xs = cPos.map((p) => p.x + NODE_W / 2);
+      const srcY = Math.max.apply(null, pPos.map((p) => p.y + NODE_H));
+      let type = 'single', conn = null;
+      if (e.parents.length === 2) {
+        const key = keyOfPair(e.parents[0], e.parents[1]);
+        const adjacent = Math.abs(pPos[0].y - pPos[1].y) < 1 && Math.abs(pPos[0].x - pPos[1].x) <= COL + 0.5;
+        const hasUnion = unionKeys.has(key);
+        if (adjacent) {
+          if (!adjacentConn.has(key)) {
+            adjacentConn.set(key, {
+              key, derived: !hasUnion, adjacent: true,
+              x: (pPos[0].x + pPos[1].x) / 2 + NODE_W / 2,
+              y: pPos[0].y + NODE_H / 2,
+              parents: e.parents.slice()
+            });
+          }
+          conn = adjacentConn.get(key);
+          type = 'couple';
+        } else {
+          const minP = Math.min(pCenters[0], pCenters[1]);
+          const maxP = Math.max(pCenters[0], pCenters[1]);
+          conn = { key: key + '@' + e.parents.join('>'), derived: !hasUnion, adjacent: false, x: (minP + maxP) / 2, y: srcY + 18, parents: e.parents.slice(), minP, maxP };
+          type = 'far';
+        }
+      }
+      return { edge: e, pPos, pCenters, childY, xs, srcY, type, conn };
+    });
+
+    // 3) 登记连接节点（相邻的同一对父母只保留一个）
+    const connectors = [];
+    Array.from(adjacentConn.values()).forEach((c) => connectors.push(c));
+    infos.forEach((ei) => { if (ei.type === 'far') connectors.push(ei.conn); });
+
+    // 4) 配偶连线：已登记 UNION 实线；无 UNION 的共同父母补一条虚线（作为父母关系中间节点）
+    unionList.forEach((u) => {
+      const gap = u.right.x - (u.left.x + NODE_W);
+      const adjacent = gap <= COL - NODE_W + 6;
+      const hasConn = adjacentConn.has(u.key);
+      if (adjacent) {
+        out.unions.push({ kind: 'line', x1: u.left.x + NODE_W, x2: u.right.x, y: u.left.y + NODE_H / 2, derived: false, connector: hasConn });
+      } else {
+        out.unions.push({ kind: 'arc', cx1: u.left.x + NODE_W / 2, cx2: u.right.x + NODE_W / 2, topY: u.left.y, lift: Math.min(46, 26 + gap * 0.06), connector: false });
+      }
+    });
+    connectors.forEach((c) => {
+      if (c.derived && c.adjacent) {
+        const a = pos.get(c.parents[0]), b = pos.get(c.parents[1]);
+        const left = a.x <= b.x ? a : b, right = a.x <= b.x ? b : a;
+        out.unions.push({ kind: 'line', x1: left.x + NODE_W, x2: right.x, y: c.y, derived: true, connector: true });
+      }
+    });
+
+    // 5) 主干竖线、母线分道与子女落入线
+    const groups = new Map();
+    infos.forEach((ei) => {
+      const sourceX = ei.type === 'single' ? ei.pCenters[0] : ei.conn.x;
+      const startY = ei.type === 'single' ? ei.srcY : ei.conn.y + PILL_H / 2;
+      const minX = Math.min(sourceX, Math.min.apply(null, ei.xs));
+      const maxX = Math.max(sourceX, Math.max.apply(null, ei.xs));
+      let baseY = Math.min(ei.childY - 26, ei.srcY + 30);
+      baseY = Math.max(baseY, startY + 8);
+      baseY = Math.min(baseY, ei.childY - 8);
+      const gk = Math.round(ei.srcY) + '|' + Math.round(ei.childY);
+      if (!groups.has(gk)) groups.set(gk, { baseY, lanes: [[], [], []] });
+      const g = groups.get(gk);
+      const limit = ei.childY - 8;
+      let lane = 0;
+      for (let li = 0; li < g.lanes.length; li++) {
+        const clash = g.lanes[li].some((iv) => !(maxX + 8 < iv[0] || minX - 8 > iv[1]));
+        if (!clash && g.baseY + li * 9 <= limit) { lane = li; break; }
+        lane = Math.min(li, g.lanes.length - 1);
+      }
+      g.lanes[lane].push([minX, maxX]);
+      ei.busY = Math.min(limit, g.baseY + lane * 9);
+      ei.sourceX = sourceX;
+      ei.startY = startY;
+      ei.minX = minX;
+      ei.maxX = maxX;
+    });
+
+    infos.forEach((ei) => {
+      if (ei.type === 'single') {
+        out.stems.push({ x: ei.pCenters[0], y1: ei.srcY, y2: ei.busY, joint: true });
+      } else if (ei.type === 'couple') {
+        out.stems.push({ x: ei.conn.x, y1: ei.conn.y + PILL_H / 2, y2: ei.busY, joint: false });
+      } else {
+        // 不相邻父母：父/母各自接到本行下方的连接杆，再由连接杆上的配偶节点引出，不直接连到子女
+        const barY = ei.conn.y;
+        out.bars.push({ x1: ei.conn.minP, x2: ei.conn.maxP, y: barY });
+        ei.pCenters.forEach((px) => out.stems.push({ x: px, y1: ei.srcY, y2: barY, joint: false }));
+        out.stems.push({ x: ei.conn.x, y1: ei.conn.y + PILL_H / 2, y2: ei.busY, joint: false });
+      }
+      if (ei.maxX - ei.minX > 0.5) out.buses.push({ x1: ei.minX, x2: ei.maxX, y: ei.busY });
+      ei.xs.forEach((cx) => {
+        out.drops.push({ x: cx, y1: ei.busY, y2: ei.childY });
+        out.dots.push({ x: cx, y: ei.childY });
+      });
+      out.edges.push({ parents: ei.edge.parents, children: ei.edge.children, busY: ei.busY, sourceX: ei.sourceX, type: ei.type, connector: ei.conn ? { x: ei.conn.x, y: ei.conn.y, derived: ei.conn.derived } : null });
+    });
+    connectors.forEach((c) => out.connectors.push({ x: c.x, y: c.y, w: PILL_W, h: PILL_H, label: '配偶', derived: c.derived, adjacent: c.adjacent, parents: c.parents }));
+    return out;
   }
 
   function computeTree(state, rootId, opts) {
@@ -468,6 +618,29 @@
         }
       }
     });
+    // 同一连通块内尽量让配偶 / 共同父母相邻，避免夫妻连线跨过其他卡片
+    function orderBlock(comp) {
+      if (comp.length <= 2) return comp.slice().sort(byBirth);
+      const set = new Set(comp);
+      const nbrs = (id) => (coLinks.get(id) || []).filter((x) => set.has(x));
+      const start = comp.slice().sort((a, b) => (nbrs(a).length - nbrs(b).length) || byBirth(a, b))[0];
+      const out = [];
+      const used = new Set();
+      let cur = start;
+      while (out.length < comp.length) {
+        out.push(cur);
+        used.add(cur);
+        const cands = nbrs(cur).filter((x) => !used.has(x)).sort((a, b) =>
+          (nbrs(a).filter((x) => !used.has(x)).length - nbrs(b).filter((x) => !used.has(x)).length) || byBirth(a, b));
+        if (cands.length) cur = cands[0];
+        else {
+          const rest = comp.filter((x) => !used.has(x)).sort(byBirth);
+          if (!rest.length) break;
+          cur = rest[0];
+        }
+      }
+      return out;
+    }
     function makeBlocks(ids) {
       const set = new Set(ids);
       const seen = new Set();
@@ -484,8 +657,7 @@
             if (set.has(s) && !seen.has(s)) { seen.add(s); comp.push(s); q.push(s); }
           });
         }
-        comp.sort(byBirth);
-        blocks.push(comp);
+        blocks.push(orderBlock(comp));
       });
       return blocks;
     }
@@ -517,7 +689,6 @@
       }
     }
 
-    const COL = 208, ROW = 152, NODE_W = 176, NODE_H = 84, PAD_Y = 54, GUTTER_L = 96;
     const maxCount = Math.max.apply(null, sortedLevels.map((lv) => orderOf.get(lv).length));
     const AXIS = GUTTER_L + Math.ceil(maxCount / 2) * COL;
     const pos = new Map();
@@ -561,13 +732,15 @@
       if (spouseIds.has(id) && id !== rootId) identity.spouse++;
     });
 
-    return {
+    const result = {
       opts: o, index, levels, byLevel: orderOf, sortedLevels, pos, pathOf, rootId,
       stateRelations: state.relations || [],
       spouseIds, bloodUp, bloodDown, cats, legend, identity, W, H, units, familyEdges,
       mainIds, extendedIds, inlawIds, extStats, extBranchOf,
-      geom: { COL, ROW, NODE_W, NODE_H, PAD_Y, GUTTER_L, AXIS }
+      geom: { COL, ROW, NODE_W, NODE_H, PAD_Y, GUTTER_L, AXIS, PILL_W, PILL_H }
     };
+    result.edgePlan = buildEdgePlan(result);
+    return result;
   }
 
   function renderLegend(info, opts) {

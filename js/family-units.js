@@ -389,7 +389,72 @@
     }));
   }
 
+  // 新增下一辈时的「父母关系绑定」候选：已登记配偶优先，其次现有子女的共同父母；最后提供单亲选项
+  function parentBindingPlan(state, anchorId) {
+    const K = global.Kinship;
+    const index = (K && K.buildIndex) ? K.buildIndex(state) : cleanRelations(state).index;
+    const person = index.persons.get(anchorId);
+    const pname = (id) => {
+      const p = index.persons.get(id);
+      return p ? (p.name || '未命名') : '未知成员';
+    };
+    if (!person) {
+      const opts = [{ key: 'single', otherId: null, kind: 'single', short: '', label: '仅以当前成员为父/母（单亲）' }];
+      return { anchorId, anchorName: '', couples: [], options: opts, unique: false, ambiguous: false, autoKey: 'single' };
+    }
+    const pairs = new Map();
+    (state.relations || []).forEach((r) => {
+      if (!r || r.type !== 'UNION') return;
+      const other = r.from === anchorId ? r.to : (r.to === anchorId ? r.from : '');
+      if (!other || other === anchorId || !index.persons.has(other)) return;
+      if (!pairs.has(other)) pairs.set(other, { kind: 'spouse', subtype: r.subtype || 'married' });
+    });
+    const kids = (K && K.children) ? K.children(index, anchorId) : [];
+    kids.forEach((cid) => {
+      (K && K.parents ? K.parents(index, cid) : []).forEach((pid) => {
+        if (pid === anchorId || !index.persons.has(pid) || pairs.has(pid)) return;
+        pairs.set(pid, { kind: 'coParent' });
+      });
+    });
+    const couples = [];
+    pairs.forEach((meta, otherId) => {
+      const sub = meta.kind === 'spouse'
+        ? (meta.subtype === 'divorced' ? '离异配偶' : (meta.subtype === 'partner' ? '伴侣' : '配偶'))
+        : '已有共同子女，配偶关系未登记';
+      couples.push({
+        key: 'with:' + otherId,
+        otherId,
+        kind: meta.kind,
+        short: pname(otherId),
+        label: '与「' + pname(otherId) + '」共同为父母（' + sub + '）'
+      });
+    });
+    const anchorName = pname(anchorId);
+    const single = { key: 'single', otherId: null, kind: 'single', short: '', label: '仅以「' + anchorName + '」为父/母（单亲）' };
+    return {
+      anchorId,
+      anchorName,
+      couples,
+      options: couples.concat([single]),
+      unique: couples.length === 1,
+      ambiguous: couples.length > 1,
+      autoKey: couples.length === 1 ? couples[0].key : (couples.length === 0 ? 'single' : '')
+    };
+  }
+
+  function resolveParentBinding(plan, key) {
+    if (!plan || !key) return null;
+    if (key === 'single') return [plan.anchorId];
+    if (String(key).indexOf('with:') === 0) {
+      const other = String(key).slice(5);
+      if (!plan.couples || !plan.couples.some((c) => c.otherId === other)) return null;
+      return [plan.anchorId, other];
+    }
+    return null;
+  }
+
   global.FamilyUnits = {
-    buildUnits, unitOf, relationSummary, audit, normalize, describe, sortChildren, keyOf
+    buildUnits, unitOf, relationSummary, audit, normalize, describe, sortChildren, keyOf,
+    parentBindingPlan, resolveParentBinding
   };
 })(window);

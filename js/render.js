@@ -41,68 +41,51 @@
     }, info.opts.classifyBy);
   }
 
-  // 连线：配偶线 + 家庭组共享子女支线
+  // 连线：配偶线 + 由「配偶」中间节点引出的家庭组共享子女支线
   function renderEdges(info) {
-    const { pos, geom, index } = info;
-    const { NODE_W, NODE_H, COL } = geom;
+    if (!info || !info.edgePlan) return '';
+    const plan = info.edgePlan;
     const out = [];
-
-    const drawnUnions = new Set();
-    (info.stateRelations || []).forEach((r) => {
-      if (r.type !== 'UNION') return;
-      const FU = global.FamilyUnits;
-      const uk = FU ? FU.keyOf(r) : [r.from, r.to].sort().join('|');
-      if (drawnUnions.has(uk)) return;
-      drawnUnions.add(uk);
-      const a = pos.get(r.from), b = pos.get(r.to);
-      if (!a || !b || Math.abs(a.y - b.y) >= 1) return;
-      const left = a.x <= b.x ? a : b;
-      const right = a.x <= b.x ? b : a;
-      const y = left.y + NODE_H / 2;
-      const gap = right.x - (left.x + NODE_W);
-      if (gap <= COL - NODE_W + 6) {
-        const mx = left.x + NODE_W + gap / 2;
-        out.push('<path class="ft-edge ft-edge-union" d="M' + (left.x + NODE_W) + ' ' + y + ' H' + right.x + '"/>');
-        out.push('<circle class="ft-edge-ring" cx="' + mx + '" cy="' + y + '" r="4.2"/>');
-        out.push('<circle class="ft-edge-ring-dot" cx="' + mx + '" cy="' + y + '" r="1.7"/>');
+    // 配偶连接：已登记婚姻实线、共同父母未登记虚线；有「配偶」节点时圆心由节点替代
+    plan.unions.forEach((u) => {
+      if (u.kind === 'line') {
+        out.push('<path class="ft-edge ft-edge-union' + (u.derived ? ' is-derived' : '') + '" d="M' + u.x1 + ' ' + u.y + ' H' + u.x2 + '"/>');
+        if (!u.connector) {
+          const mx = (u.x1 + u.x2) / 2;
+          out.push('<circle class="ft-edge-ring" cx="' + mx + '" cy="' + u.y + '" r="4.2"/>');
+          out.push('<circle class="ft-edge-ring-dot" cx="' + mx + '" cy="' + u.y + '" r="1.7"/>');
+        }
       } else {
-        const cx1 = left.x + NODE_W / 2, cx2 = right.x + NODE_W / 2;
-        const topY = left.y;
-        const lift = Math.min(46, 26 + gap * 0.06);
-        out.push('<path class="ft-edge ft-edge-union ft-edge-arc" d="M' + cx1 + ' ' + topY + ' C' + cx1 + ' ' + (topY - lift) + ' ' + cx2 + ' ' + (topY - lift) + ' ' + cx2 + ' ' + topY + '"/>');
+        out.push('<path class="ft-edge ft-edge-union ft-edge-arc" d="M' + u.cx1 + ' ' + u.topY + ' C' + u.cx1 + ' ' + (u.topY - u.lift) + ' ' + u.cx2 + ' ' + (u.topY - u.lift) + ' ' + u.cx2 + ' ' + u.topY + '"/>');
       }
     });
-
-    (info.familyEdges || []).forEach((fe) => {
-      const ps = fe.parents.filter((p) => pos.has(p));
-      const cs = fe.children.filter((c) => pos.has(c));
-      if (!ps.length || !cs.length) return;
-      const pPos = ps.map((p) => pos.get(p));
-      const srcY = Math.max.apply(null, pPos.map((p) => p.y + NODE_H));
-      const pCenters = pPos.map((p) => p.x + NODE_W / 2);
-      const xs = cs.map((c) => pos.get(c)).map((p) => p.x + NODE_W / 2);
-      const cPos = cs.map((c) => pos.get(c));
-      const childY = Math.min.apply(null, cPos.map((p) => p.y));
-      const busY = Math.min(childY - 26, srcY + 30);
-      // 同排相邻的两位父母：从夫妻中点引出一条主干；不相邻（如再婚 / 单亲）时各自引出竖线，避免从他人卡片下方穿出
-      const coupleAdjacent = pPos.length === 2 &&
-        Math.abs(pPos[0].y - pPos[1].y) < 1 &&
-        Math.abs(pPos[0].x - pPos[1].x) <= COL + 0.5;
-      const srcPoints = coupleAdjacent ? [(pPos[0].x + pPos[1].x) / 2 + NODE_W / 2] : pCenters;
-      // 主干竖线 → 横向汇总母线（覆盖所有父母与子女）→ 每个子女各一条竖向支线并落到对应节点顶部
-      const minX = Math.min(Math.min.apply(null, srcPoints), Math.min.apply(null, xs));
-      const maxX = Math.max(Math.max.apply(null, srcPoints), Math.max.apply(null, xs));
-      srcPoints.forEach((sx) => {
-        out.push('<path class="ft-edge ft-edge-tree" d="M' + sx + ' ' + srcY + ' V' + busY + '"/>');
-        out.push('<circle class="ft-edge-joint" cx="' + sx + '" cy="' + srcY + '" r="2.8"/>');
-      });
-      if (maxX - minX > 0.5) {
-        out.push('<path class="ft-edge ft-edge-tree" d="M' + minX + ' ' + busY + ' H' + maxX + '"/>');
-      }
-      xs.forEach((cx) => {
-        out.push('<path class="ft-edge ft-edge-tree" d="M' + cx + ' ' + busY + ' V' + childY + '"/>');
-        out.push('<circle class="ft-edge-dot" cx="' + cx + '" cy="' + childY + '" r="2.8"/>');
-      });
+    // 不相邻父母的连接杆
+    plan.bars.forEach((b) => {
+      out.push('<path class="ft-edge ft-edge-tree ft-edge-bar" d="M' + b.x1 + ' ' + b.y + ' H' + b.x2 + '"/>');
+    });
+    // 主干竖线：仅由配偶节点（或单亲节点）引出一条，不再从每位父母卡片各自直连子女
+    plan.stems.forEach((st) => {
+      out.push('<path class="ft-edge ft-edge-tree ft-edge-stem" d="M' + st.x + ' ' + st.y1 + ' V' + st.y2 + '"/>');
+      if (st.joint) out.push('<circle class="ft-edge-joint" cx="' + st.x + '" cy="' + st.y1 + '" r="2.8"/>');
+    });
+    // 横向母线
+    plan.buses.forEach((b) => {
+      out.push('<path class="ft-edge ft-edge-tree ft-edge-bus" d="M' + b.x1 + ' ' + b.y + ' H' + b.x2 + '"/>');
+    });
+    // 子女落入线：每个子女一条，落到节点顶部
+    plan.drops.forEach((d) => {
+      out.push('<path class="ft-edge ft-edge-tree ft-edge-drop" d="M' + d.x + ' ' + d.y1 + ' V' + d.y2 + '"/>');
+      out.push('<circle class="ft-edge-dot" cx="' + d.x + '" cy="' + d.y2 + '" r="3"/>');
+    });
+    // 父母关系对应的中间节点（配偶文本框）：位于父母之间，子女连线由此出发
+    plan.connectors.forEach((c) => {
+      const x = c.x - c.w / 2, y = c.y - c.h / 2;
+      const tip = c.derived ? '共同父母（配偶关系未登记）' : '配偶（父母关系连接节点）';
+      out.push('<g class="ft-spouse-node' + (c.derived ? ' is-derived' : '') + '" data-spouse-node="' + esc(c.parents.join('|')) + '">' +
+        '<title>' + tip + '</title>' +
+        '<rect x="' + x + '" y="' + y + '" width="' + c.w + '" height="' + c.h + '" rx="9"/>' +
+        '<text x="' + c.x + '" y="' + (c.y + 3.6) + '" text-anchor="middle">' + esc(c.label) + '</text>' +
+        '</g>');
     });
 
     return '<svg class="ft-edges" xmlns="http://www.w3.org/2000/svg" width="' + info.W + '" height="' + info.H + '" viewBox="0 0 ' + info.W + ' ' + info.H + '" aria-hidden="true">' + out.join('') + '</svg>';

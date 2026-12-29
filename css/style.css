@@ -426,14 +426,21 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--pine); }
   opacity: 0.92;
 }
 
-.ft-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-.ft-edge { fill: none; stroke: #aa9f88; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ft-edge-tree { stroke: #b3a891; }
-.ft-edge-union { stroke: #3a7663; stroke-width: 1.8; opacity: 0.9; }
-.ft-edge-ring { fill: #faf6ee; stroke: #3a7663; stroke-width: 1.5; }
+.ft-edges { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; font-family: var(--font-sans, "PingFang SC", "Microsoft YaHei", sans-serif); }
+.ft-edge { fill: none; stroke: #9b8b6e; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ft-edge-tree { stroke: #8d7c5f; stroke-width: 1.9; opacity: 0.96; }
+.ft-edge-bus { stroke-width: 2.05; }
+.ft-edge-union { stroke: #2f6a58; stroke-width: 2.1; opacity: 1; }
+.ft-edge-union.is-derived { stroke: #7d8f86; stroke-width: 1.7; stroke-dasharray: 5 4; opacity: 0.95; }
+.ft-edge-ring { fill: #faf6ee; stroke: #2f6a58; stroke-width: 1.5; }
 .ft-edge-ring-dot { fill: #c2913f; }
-.ft-edge-joint { fill: #3a7663; opacity: 0.85; }
-.ft-edge-dot { fill: #b3a891; }
+.ft-edge-joint { fill: #2f6a58; opacity: 0.95; }
+.ft-edge-dot { fill: #8d7c5f; }
+/* 父母关系中间节点（配偶文本框）：父母之间的连接起点，子女连线由此引出 */
+.ft-spouse-node rect { fill: #fffdf6; stroke: #2f6a58; stroke-width: 1.5; filter: drop-shadow(0 2px 3px rgba(47, 106, 88, 0.2)); }
+.ft-spouse-node text { font-size: 10px; font-weight: 700; fill: #2f6a58; letter-spacing: 0.03em; }
+.ft-spouse-node.is-derived rect { fill: #f7f8f4; stroke: #7d8f86; stroke-dasharray: 4 3; }
+.ft-spouse-node.is-derived text { fill: #65766e; }
 .ft-gen-label {
   position: absolute; left: 20px; display: inline-flex; align-items: center; gap: 5px;
   width: auto; min-width: 58px; padding: 2px 8px 2px 6px; border-radius: 999px;

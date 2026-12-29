@@ -117,56 +117,40 @@
       out.push('<text x="22" y="' + (PAD_Y + li * ROW + NODE_H / 2 + 4) + '" font-size="11.5" font-weight="600" fill="' + th.accent + '">' + esc(label) + '</text>');
     });
 
-    // 连线
-    const drawnUnions = new Set();
-    (state.relations || []).forEach((r) => {
-      if (r.type !== 'UNION') return;
-      const FU = global.FamilyUnits;
-      const uk = FU ? FU.keyOf(r) : [r.from, r.to].sort().join('|');
-      if (drawnUnions.has(uk)) return;
-      drawnUnions.add(uk);
-      const a = pos.get(r.from), b = pos.get(r.to);
-      if (!a || !b || Math.abs(a.y - b.y) >= 1) return;
-      const left = a.x <= b.x ? a : b, right = a.x <= b.x ? b : a;
-      const y = left.y + NODE_H / 2;
-      const gap = right.x - (left.x + NODE_W);
-      if (gap <= COL - NODE_W + 6) {
-        out.push('<path d="M' + (left.x + NODE_W) + ' ' + y + ' H' + right.x + '" fill="none" stroke="' + th.accent + '" stroke-width="1.6"/>');
-        const mx = left.x + NODE_W + gap / 2;
-        out.push('<circle cx="' + mx + '" cy="' + y + '" r="4.2" fill="' + th.bg + '" stroke="' + th.accent + '" stroke-width="1.4"/>');
-        out.push('<circle cx="' + mx + '" cy="' + y + '" r="1.6" fill="' + th.accent + '"/>');
+    // 连线：与页面一致，父母 → 子女统一由「配偶」中间节点出发，经母线落到每个子女顶部
+    const plan = info.edgePlan || { unions: [], connectors: [], stems: [], bars: [], buses: [], drops: [], joints: [], dots: [] };
+    plan.unions.forEach((u) => {
+      if (u.kind === 'line') {
+        const stroke = u.derived ? th.muted : th.accent;
+        out.push('<path d="M' + u.x1 + ' ' + u.y + ' H' + u.x2 + '" fill="none" stroke="' + stroke + '" stroke-width="' + (u.derived ? '1.6' : '2') + '"' + (u.derived ? ' stroke-dasharray="5 4"' : '') + '/>');
+        if (!u.connector) {
+          const mx = (u.x1 + u.x2) / 2;
+          out.push('<circle cx="' + mx + '" cy="' + u.y + '" r="4.2" fill="' + th.bg + '" stroke="' + stroke + '" stroke-width="1.4"/>');
+          out.push('<circle cx="' + mx + '" cy="' + u.y + '" r="1.6" fill="' + stroke + '"/>');
+        }
       } else {
-        const cx1 = left.x + NODE_W / 2, cx2 = right.x + NODE_W / 2, topY = left.y;
-        const lift = Math.min(46, 26 + gap * 0.06);
-        out.push('<path d="M' + cx1 + ' ' + topY + ' C' + cx1 + ' ' + (topY - lift) + ' ' + cx2 + ' ' + (topY - lift) + ' ' + cx2 + ' ' + topY + '" fill="none" stroke="' + th.accent + '" stroke-width="1.5"/>');
+        out.push('<path d="M' + u.cx1 + ' ' + u.topY + ' C' + u.cx1 + ' ' + (u.topY - u.lift) + ' ' + u.cx2 + ' ' + (u.topY - u.lift) + ' ' + u.cx2 + ' ' + u.topY + '" fill="none" stroke="' + th.accent + '" stroke-width="1.8"/>');
       }
     });
-    (info.familyEdges || []).forEach((fe) => {
-      const ps = fe.parents.filter((p) => pos.has(p));
-      const cs = fe.children.filter((c) => pos.has(c));
-      if (!ps.length || !cs.length) return;
-      const pPos = ps.map((p) => pos.get(p));
-      const srcY = Math.max.apply(null, pPos.map((p) => p.y + NODE_H));
-      const pCenters = pPos.map((p) => p.x + NODE_W / 2);
-      const cPos = cs.map((c) => pos.get(c));
-      const childY = Math.min.apply(null, cPos.map((p) => p.y));
-      const busY = Math.min(childY - 26, srcY + 30);
-      const xs = cPos.map((p) => p.x + NODE_W / 2);
-      const coupleAdjacent = pPos.length === 2 &&
-        Math.abs(pPos[0].y - pPos[1].y) < 1 &&
-        Math.abs(pPos[0].x - pPos[1].x) <= COL + 0.5;
-      const srcPoints = coupleAdjacent ? [(pPos[0].x + pPos[1].x) / 2 + NODE_W / 2] : pCenters;
-      const minX = Math.min(Math.min.apply(null, srcPoints), Math.min.apply(null, xs));
-      const maxX = Math.max(Math.max.apply(null, srcPoints), Math.max.apply(null, xs));
-      srcPoints.forEach((sx) => {
-        out.push('<path d="M' + sx + ' ' + srcY + ' V' + busY + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
-        out.push('<circle cx="' + sx + '" cy="' + srcY + '" r="2.8" fill="' + th.accent + '"/>');
-      });
-      if (maxX - minX > 0.5) out.push('<path d="M' + minX + ' ' + busY + ' H' + maxX + '" fill="none" stroke="' + th.line + '" stroke-width="1.6" stroke-linecap="round"/>');
-      xs.forEach((cx) => {
-        out.push('<path d="M' + cx + ' ' + busY + ' V' + childY + '" fill="none" stroke="' + th.line + '" stroke-width="1.5" stroke-linecap="round"/>');
-        out.push('<circle cx="' + cx + '" cy="' + childY + '" r="2.8" fill="' + th.line + '"/>');
-      });
+    plan.bars.forEach((b) => {
+      out.push('<path d="M' + b.x1 + ' ' + b.y + ' H' + b.x2 + '" fill="none" stroke="' + th.line + '" stroke-width="1.9" stroke-linecap="round"/>');
+    });
+    plan.stems.forEach((st) => {
+      out.push('<path d="M' + st.x + ' ' + st.y1 + ' V' + st.y2 + '" fill="none" stroke="' + th.line + '" stroke-width="1.9" stroke-linecap="round"/>');
+      if (st.joint) out.push('<circle cx="' + st.x + '" cy="' + st.y1 + '" r="2.8" fill="' + th.accent + '"/>');
+    });
+    plan.buses.forEach((b) => {
+      out.push('<path d="M' + b.x1 + ' ' + b.y + ' H' + b.x2 + '" fill="none" stroke="' + th.line + '" stroke-width="1.9" stroke-linecap="round"/>');
+    });
+    plan.drops.forEach((d) => {
+      out.push('<path d="M' + d.x + ' ' + d.y1 + ' V' + d.y2 + '" fill="none" stroke="' + th.line + '" stroke-width="1.9" stroke-linecap="round"/>');
+      out.push('<circle cx="' + d.x + '" cy="' + d.y2 + '" r="3" fill="' + th.line + '"/>');
+    });
+    plan.connectors.forEach((c) => {
+      const x = c.x - c.w / 2, y = c.y - c.h / 2;
+      const stroke = c.derived ? th.muted : th.accent;
+      out.push('<g><rect x="' + x + '" y="' + y + '" width="' + c.w + '" height="' + c.h + '" rx="9" fill="' + th.bg + '" stroke="' + stroke + '" stroke-width="1.4"' + (c.derived ? ' stroke-dasharray="4 3"' : '') + '/>' +
+        '<text x="' + c.x + '" y="' + (c.y + 3.6) + '" font-size="10" font-weight="700" text-anchor="middle" fill="' + stroke + '">' + esc(c.label) + '</text></g>');
     });
 
     // 节点卡片（头像按性别上色，配偶金边并带旗标，分类色保留在左侧色条与分类徽标）

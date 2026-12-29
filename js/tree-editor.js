@@ -207,10 +207,20 @@
       cfg.subtypes.map((s) => '<option value="' + s[0] + '">' + s[1] + '</option>').join('') + '</select></div>';
 
     let extraHtml = '';
-    if (rel === 'child' && spouses.length) {
-      extraHtml += '<div class="field"><label>共同父母（家庭组一致）</label><select id="te-cospouse">' +
-        spouses.map((sid) => '<option value="' + esc(sid) + '">' + esc(nameOf(state, sid)) + '</option>').join('') +
-        '</select><label class="checkbox-line" style="margin-top:6px"><input type="checkbox" id="te-joint" checked> 同时关联该配偶为共同父母，父母双方共同指向此子女</label></div>';
+    if (rel === 'child') {
+      const FU = global.FamilyUnits;
+      const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(state, anchorId) : null;
+      if (pb) {
+        const hint = pb.ambiguous
+          ? '当前成员存在多位配偶或共同父母，请选择本次新增子女要绑定的父母关系；连线将从所选关系的「配偶」节点引出。'
+          : (pb.unique
+            ? '已自动关联到当前成员的唯一父母关系（' + esc(pb.couples[0].short) + '）；连线将从两人之间的「配偶」节点引出。'
+            : '当前成员暂无配偶或共同父母记录，新子女将仅与当前成员建立亲子关系。');
+        extraHtml += '<div class="field"><label for="te-parentbind">父母关系绑定</label><select id="te-parentbind">' +
+          (pb.ambiguous ? '<option value="">请选择要绑定的父母关系…</option>' : '') +
+          pb.options.map((o) => '<option value="' + esc(o.key) + '"' + (o.key === pb.autoKey ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') +
+          '</select><div class="field-hint">' + hint + '</div></div>';
+      }
     }
     if (rel === 'spouse' && soleChildren.length) {
       extraHtml += '<div class="field"><label class="checkbox-line"><input type="checkbox" id="te-link-kids"> 将当前仅单方指向的 ' + soleChildren.length + ' 位子女同步关联至新配偶（仅确定共同生育时勾选）</label></div>';
@@ -245,7 +255,7 @@
       '<div class="modal-foot"><button class="btn" data-te="close">取消</button><button class="btn btn-primary" data-te="commit-add" data-rel="' + rel + '" data-id="' + esc(anchorId) + '">保存并关联</button></div>'
     );
     bindBirthHint();
-    ['#te-name', '#te-gender', '#te-bmode', '#te-bdate', '#te-sub', '#te-rank', '#te-joint', '#te-cospouse', '#te-link-kids', '#te-new-parent', '#te-pgender'].forEach((s) => {
+    ['#te-name', '#te-gender', '#te-bmode', '#te-bdate', '#te-sub', '#te-rank', '#te-joint', '#te-cospouse', '#te-parentbind', '#te-link-kids', '#te-new-parent', '#te-pgender'].forEach((s) => {
       const el = $(s); if (el) el.addEventListener('input', updateAddPreview);
       if (el) el.addEventListener('change', updateAddPreview);
     });
@@ -313,10 +323,20 @@
         childrenOf(state, anchorId).forEach((r) => pushRel(person.id, r.to, 'PARENT_CHILD', r.subtype || 'biological'));
       }
     } else if (rel === 'child') {
-      pushRel(anchorId, person.id, 'PARENT_CHILD', subtype);
-      if (input.joint && input.coSpouse) {
-        pushRel(input.coSpouse, person.id, 'PARENT_CHILD', subtype);
+      const FU = global.FamilyUnits;
+      const pb = (FU && FU.parentBindingPlan) ? FU.parentBindingPlan(state, anchorId) : null;
+      let pids = null;
+      if (pb && input.parentBind != null) {
+        pids = FU.resolveParentBinding(pb, input.parentBind);
+        if (!pids) return { error: pb.ambiguous ? '请选择新成员要绑定的父母关系' : '未找到可用的父母关系绑定' };
+      } else if (pb) {
+        // 未传入显式选择（旧调用）：唯一父母关系自动绑定；不唯一时仍需选择
+        if (pb.autoKey) pids = FU.resolveParentBinding(pb, pb.autoKey);
+        if (!pids) return { error: '当前成员存在多位配偶或共同父母，请选择新成员要绑定的父母关系' };
       }
+      if (!pids) pids = [anchorId];
+      if (input.parentBind == null && input.joint && input.coSpouse && pids.indexOf(input.coSpouse) < 0) pids.push(input.coSpouse);
+      pids.forEach((pid) => pushRel(pid, person.id, 'PARENT_CHILD', subtype));
     } else if (rel === 'sibling') {
       const sib = subtype;
       const pIds = parentsOf(state, anchorId).map((r) => r.from);
@@ -351,7 +371,7 @@
       name: val('#te-name'), gender: val('#te-gender'), rank: val('#te-rank'),
       birthDateMode: val('#te-bmode'), birthDate: val('#te-bdate'),
       subtype: val('#te-sub'), birthPlace: val('#te-bplace'), note: val('#te-note'),
-      coSpouse: val('#te-cospouse'), joint: checked('#te-joint'),
+      coSpouse: val('#te-cospouse'), joint: checked('#te-joint'), parentBind: $('#te-parentbind') ? val('#te-parentbind') : undefined,
       linkKids: checked('#te-link-kids'), newParent: checked('#te-new-parent'),
       parentGender: val('#te-pgender')
     };
